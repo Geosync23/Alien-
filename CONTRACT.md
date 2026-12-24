@@ -121,3 +121,6 @@ Three maps: classic 4096 m, metro 9216 m, **mega 13312 m** (10x classic area, 2x
 3. onSnapshot of Unit/Ship/HeavyRenderer/FX and onEvents of FX/HeavyRenderer run in the tick frame. Every other part's onSnapshot/onEvents may run up to 2 frames later, one part at a time, always before the next tick; order between parts is not guaranteed. Set `this.immediate = true` to opt into the tick frame.
 4. Snapshot buffers (u, ev, ships, heavy) are pooled: valid while curr and then while prev, overwritten afterwards. Loop to `n`, never to ev.length.
 5. Big maps: uFieldTex and uScorch are sampler2DArray (window + whole map). Never sample them directly; use scorchAt(xz) and e_field(xz).
+
+## LAYOUT CORRECTION (user, after seeing mega): one contiguous sprawl
+Both big maps: a single uninterrupted urban body whose density falls steadily with distance from downtown, then a long gradual taper into countryside. No separate towns joined by thin development. Former satellite centres are districts/skyline peaks inside the fabric. The frozen metro file will be replaced.
