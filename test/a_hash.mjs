@@ -1,0 +1,6 @@
+// Classic map must stay byte-identical to v1. node test/a_hash.mjs [--print]
+import { createHash } from 'crypto'; import { MAP } from '../src/shared/const.js'; import { generateCity } from '../src/city/gen.js';
+const WANT = {7: '2125a1c4d4e74d27f4b1', 1: 'ba5f75c328753695510f', 2: '41acb46388a50c16ad06', 4: '6d3b938eb28fac9cf12a', 5: 'e8f35c0dd2180738aa81', };
+export function hashCity(c) { const h = createHash('sha256'), skip = new Set(); const walk = (o, p) => { if (o == null || typeof o === 'function') return; if (ArrayBuffer.isView(o)) { h.update(p + ':' + o.constructor.name + o.length); h.update(new Uint8Array(o.buffer, o.byteOffset, o.byteLength)); } else if (Array.isArray(o)) o.forEach((v, i) => walk(v, p + '.' + i)); else if (typeof o === 'object') for (const k of Object.keys(o).sort()) walk(o[k], p + '.' + k); else h.update(p + '=' + o); }; walk(c, ''); return h.digest('hex').slice(0, 20); }
+if (MAP !== 'classic') { console.log('run without SKY_MAP'); process.exit(1); }
+let bad = 0; for (const s of [7, 1, 2, 4, 5]) { const g = hashCity(generateCity(s)); if (process.argv[2] === '--print') console.log(`${s}: '${g}',`); else { const ok = WANT[s] === g; if (!ok) bad++; console.log('classic seed', s, g, ok ? 'identical' : 'CHANGED (want ' + WANT[s] + ')'); } } process.exit(bad ? 1 : 0);

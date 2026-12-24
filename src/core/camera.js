@@ -3,15 +3,16 @@
 //            double-tap zooms in, double-tap-and-drag zooms continuously
 //   desktop: LMB drag, RMB/MMB/shift drag orbit, wheel zoom to cursor, double click, WASD + QE + RF
 // `g` holds the goals, the visible state eases towards them. `cine` (a function(dt) -> pose) takes the camera over completely; releasing it hands over without a jump.
-import * as THREE from 'three'; import { HALF } from '../shared/const.js';
+import * as THREE from 'three'; import { HALF, METRO } from '../shared/const.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), lerp = (a, b, t) => a + (b - a) * t;
 const PMIN = -.35, PMAX = 1.5, LIM = HALF * 1.02;
 export class CameraRig {
   constructor(camera, el) {
     this.cam = camera; this.el = el; this.target = new THREE.Vector3(0, 20, 0); this.yaw = Math.PI * .25; this.pitch = .62; this.dist = 1500; this.g = { x: 0, z: 0, y: 20, yaw: this.yaw, pitch: this.pitch, dist: this.dist };
-    this.shake = 0; this.heightAt = null; this.sky = null; this.follow = null; this.cine = null; this.keys = new Set(); this.ptr = new Map(); this.lastInput = -99; this.time = 0; this.onTap = null; this.enabled = true; this.minDist = 5; this.maxDist = 4200; this.fov = 38; this.roll = 0; this.hand = 0;
+    this.shake = 0; this.heightAt = null; this.sky = null; this.follow = null; this.cine = null; this.keys = new Set(); this.ptr = new Map(); this.lastInput = -99; this.time = 0; this.onTap = null; this.enabled = true; this.minDist = 5; this.maxDist = METRO ? 8600 : 4200; this.fov = 38; this.roll = 0; this.hand = 0;
     this.v = { x: 0, z: 0, yaw: 0, pitch: 0, zoom: 0 }; this.pull = 1; this.lift = 0; this.calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion:reduce)').matches; this._p = {}; this._q = {}; this._tap = { t: -1e9, x: 0, y: 0, id: 0 }; this._bind();
   }
+  _tapped(x, y) { if (!this.tapHook?.(x, y)) this.onTap?.(x, y); }
   set(o, snap = false) { if (this.cine) this.release(); this._fl = null; Object.assign(this.g, o); this._still(); if (snap) { this.target.set(this.g.x, this.g.y, this.g.z); this.yaw = this.g.yaw; this.pitch = this.g.pitch; this.dist = this.g.dist; this.pull = 1; this.lift = 0; } }
   _still() { const v = this.v; v.x = v.z = v.yaw = v.pitch = v.zoom = 0; }
   _touch(keep) { this.lastInput = this.time; this.touched = true; if (keep) this.orbitT = this.time; else this.follow = null; if (this.cine) this.release(); this.onUser?.(); } // keep: orbiting or zooming does not break a chase
@@ -47,7 +48,7 @@ export class CameraRig {
         G.x = t.x; G.y = t.y; G.d = t.d; } });
     const up = e => { const p = this.ptr.get(e.pointerId); if (!p) return; const n = this.ptr.size; this.ptr.delete(e.pointerId); const now = performance.now(); if (n === 2) { if (this.g2) this._throw(this.g2.h, now, .75); this.g2 = null; for (const q of this.ptr.values()) { q.sx = q.x; q.sy = q.y; q.moved = false; q.late = true; } return; }
       if (p.moved) { this._throw(p.h, now, 1); return; } if (e.type !== 'pointerup' || p.late || p.b !== 0) return;
-      if (p.dbl) { this._tap.t = -1e9; this._touch(true); this.zoomTo(this.g.dist > 40 ? .42 : 1 / .3, p.sx, p.sy); return; } if (now - p.t > 380) return; this._tap = { t: now, x: p.sx, y: p.sy, id: setTimeout(() => this.onTap?.(p.sx, p.sy), p.touch ? 260 : 210) }; };
+      if (p.dbl) { this._tap.t = -1e9; this._touch(true); this.zoomTo(this.g.dist > 40 ? .42 : 1 / .3, p.sx, p.sy); return; } if (now - p.t > 380) return; this._tap = { t: now, x: p.sx, y: p.sy, id: setTimeout(() => this._tapped(p.sx, p.sy), p.touch ? 260 : 210) }; };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     el.addEventListener('wheel', e => { e.preventDefault(); this._touch(true); this._z = null; const u = e.deltaMode === 1 ? 18 : 1; if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.5) { this._orbit(e.deltaX * .0016 * u, 0); return; } this.zoom(Math.exp(clamp(e.deltaY * u, -140, 140) * (e.ctrlKey ? .009 : .0018)), e.clientX, e.clientY); }, { passive: false });
     addEventListener('keydown', e => { if (e.target.closest?.('input,textarea') || e.metaKey || e.ctrlKey) return; this.keys.add(e.code); }); addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => { this.keys.clear(); this.ptr.clear(); this.g2 = null; });
@@ -76,5 +77,5 @@ export class CameraRig {
   _finish(dt, d) { const c = this.cam, k = this.calm ? 0 : 1, t = this.time, n = (a, b) => Math.sin(t * a + b) * .6 + Math.sin(t * a * 2.17 + b * 3.1) * .28 + Math.sin(t * a * 4.9 + b * 5.3) * .12, w = c.fov * .0002;
     if (this.hand > .01 && k) { const h = this.hand * w; c.rotateX(n(1.1, 1) * h); c.rotateY(n(.9, 4) * h * 1.2); c.rotateZ(n(.7, 2) * h * .7); }
     if (this.shake > .002) { const s = Math.min(1.6, this.shake), a = Math.min(1, s * s * .6 + s * .25) * k, q = Math.min(1, 160 / (d + 60)); c.rotateX(n(27, 0) * a * .014 * (.35 + q)); c.rotateY(n(24, 7) * a * .012 * (.35 + q)); c.rotateZ(n(21, 3) * a * .016 * (.3 + q)); c.position.y += n(29, 9) * a * .35 * q; c.position.x += n(25, 5) * a * .25 * q; this.shake = Math.max(0, this.shake * Math.exp(-dt * 2.2) - dt * .06); }
-    const near = clamp(d * .03, .2, 20); c.fov = this.fov; c.near = near; c.far = 14000; c.updateProjectionMatrix(); c.updateMatrixWorld(true); }
+    const near = clamp(d * .03, .2, 20); c.fov = this.fov; c.near = near; c.far = METRO ? 26000 : 14000; c.updateProjectionMatrix(); c.updateMatrixWorld(true); this.onFrame?.(dt); }
 }

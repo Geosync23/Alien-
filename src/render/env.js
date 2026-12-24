@@ -1,6 +1,6 @@
 // Shared render environment: uniforms every world material uses, dynamic lights, scorch map, quality.
 import * as THREE from 'three';
-import { HALF, WORLD } from '../shared/const.js';
+import { HALF, WORLD, METRO } from '../shared/const.js';
 import { noiseTexture } from './noise.js';
 export const QUALITY = {
   low:   { name: 'low',   units: .4, dpr: 1.15,  shadow: 1024, lights: 4, particles: 12000, debris: 1500, props: .45, bloom: true, msaa: 0 },
@@ -30,6 +30,7 @@ export function createEnv(quality) {
     uNoiseTex: { value: noiseTexture() }, uCloudTex: { value: white }, uCloud: { value: new THREE.Vector4(0, 0, 1 / 5200, 0) },  // cloud map offset.xy, scale 1/m, shadow strength
     uCloudCover: { value: .5 }, uSmoke: { value: new THREE.Vector4(.3, .26, .23, 0) },  // smoke haze rgb, density per metre at ground
     uLightN: { value: 0 }, uLightMap: { value: white }, uLightMapXf: { value: new THREE.Vector4(0, 0, 1, 0) }, // centre xz, 1/width, on
+    uPix: { value: .001 },                                                 // world size of a pixel per metre of distance
     uFx: { value: new THREE.Vector4(1, 1, 0, 0) },                         // x glossy skyline/cloud reflections, y soft shadow filter: governor switches
     uWave: { value: new THREE.Vector4(0, 0, -1, 0) }, // blast front: x, z, radius(-1 none), intensity
   };
@@ -53,7 +54,8 @@ export function createEnv(quality) {
 }
 // GPU scorch map: additive-ish max blend of soft noisy discs into a 2048 RGBA8 target; heat decays with a periodic fade pass.
 export class Scorch {
-  constructor(renderer, env, size = 2048) { this.r = renderer; this.env = env;
+  constructor(renderer, env, size = METRO && env.quality.name !== 'low' ? 3072 : 2048) { // metro: 3 m per texel (4.5 on low), classic 2 m
+    this.r = renderer; this.env = env;
     this.rt = new THREE.WebGLRenderTarget(size, size, { depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     this.cam = new THREE.OrthographicCamera(-HALF, HALF, HALF, -HALF, -1, 1); this.scene = new THREE.Scene(); this.MAX = 512;
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -63,10 +65,11 @@ export class Scorch {
       fragmentShader: `in vec2 vU; in vec3 vC; in vec2 vW; out vec4 o; float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);} void main(){ float d=length(vU)+ (n(vW*.13)-.5)*.5+(n(vW*.41)-.5)*.3; float a=1.-smoothstep(.35,1.,d); o=vec4(vC*a,1.); }` }));
     this.mesh.frustumCulled = false; this.scene.add(this.mesh);
     this.fade = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.ReverseSubtractEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { d: { value: new THREE.Vector3() } }, vertexShader: `void main(){gl_Position=vec4(position.xy,0.,1.);}`, fragmentShader: `uniform vec3 d; out vec4 o; void main(){o=vec4(d,0.);}` }));
-    this.fade.frustumCulled = false; this.fs = new THREE.Scene(); this.fs.add(this.fade); this.t = 0; env.u.uScorch.value = this.rt.texture; this.clear(); }
+    this.fade.frustumCulled = false; this.fs = new THREE.Scene(); this.fs.add(this.fade); this.t = 0; this.G = 4; this.hot = new Float32Array(this.G * this.G); this.age = new Float32Array(this.G * this.G); this.tile = 0; this.sz = size; env.u.uScorch.value = this.rt.texture; this.clear(); }
   clear() { const r = this.r, o = r.getRenderTarget(), c = new THREE.Color(); r.getClearColor(c); const a = r.getClearAlpha(); r.setRenderTarget(this.rt); r.setClearColor(0, 1); r.clear(); r.setRenderTarget(o); r.setClearColor(c, a); }
-  update(dt) { const s = this.env.stamps, r = this.r; this.t += dt; const doFade = this.t > .5; if (!s.length && !doFade) return; const o = r.getRenderTarget(), ac = r.autoClear; r.autoClear = false; r.setRenderTarget(this.rt);
-    if (doFade) { this.t = 0; this.fade.material.uniforms.d.value.set(0, 2.01 / 255 * 1.0, 0); r.render(this.fs, this.cam); }
-    const n = Math.min(this.MAX, s.length / 6); if (n) { for (let i = 0; i < n; i++) { this.a.setXYZ(i, s[i * 6], s[i * 6 + 1], s[i * 6 + 2]); this.b.setXYZ(i, s[i * 6 + 3], s[i * 6 + 4], s[i * 6 + 5]); } this.a.needsUpdate = this.b.needsUpdate = true; this.mesh.geometry.instanceCount = n; r.render(this.scene, this.cam); s.splice(0, n * 6); }
+  // one of 16 tiles cools per step, and only if something in it still glows: the cost is flat instead of a full-map pass every half second
+  update(dt) { const s = this.env.stamps, r = this.r, G = this.G, S = this.sz / G; this.t += dt; for (let i = 0; i < G * G; i++) if (this.hot[i] > 0) { this.hot[i] -= dt; this.age[i] += dt; } let tl = -1; for (let k = 0; k < G * G; k++) { this.tile = (this.tile + 1) % (G * G); if (this.age[this.tile] > .5) { tl = this.tile; break; } } if (!s.length && tl < 0) return; const o = r.getRenderTarget(), ac = r.autoClear, rt = this.rt; r.autoClear = false;
+    if (tl >= 0) { const lv = Math.max(1, Math.round(this.age[tl] * 4)); this.age[tl] = 0; rt.scissorTest = true; rt.scissor.set(tl % G * S, (tl / G | 0) * S, S, S); r.setRenderTarget(rt); this.fade.material.uniforms.d.value.set(0, (lv + .01) / 255, 0); r.render(this.fs, this.cam); rt.scissorTest = false; }
+    const n = Math.min(this.MAX, s.length / 6); if (n) { r.setRenderTarget(rt); for (let i = 0; i < n; i++) { const x = s[i * 6], z = s[i * 6 + 1], R = s[i * 6 + 2]; this.a.setXYZ(i, x, z, R); this.b.setXYZ(i, s[i * 6 + 3], s[i * 6 + 4], s[i * 6 + 5]); if (s[i * 6 + 4] > 0) { const k = G / (HALF * 2), c = v => Math.max(0, Math.min(G - 1, Math.floor((v + HALF) * k))); for (let j = c(z - R); j <= c(z + R); j++) for (let q = c(x - R); q <= c(x + R); q++) this.hot[j * G + q] = 66; } } for (const q of [this.a, this.b]) { q.clearUpdateRanges(); q.addUpdateRange(0, n * 3); q.needsUpdate = true; } this.mesh.geometry.instanceCount = n; r.render(this.scene, this.cam); const m = s.length - n * 6; for (let i = 0; i < m; i++) s[i] = s[i + n * 6]; s.length = m; }
     r.setRenderTarget(o); r.autoClear = ac; }
 }

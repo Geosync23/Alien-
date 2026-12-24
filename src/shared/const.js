@@ -73,7 +73,12 @@ export function blastRadius(t, maxR, dur) { const u = Math.min(1, Math.max(0, t 
 // ---------- city enums ----------
 export const M = { LOT:0, ROAD:1, SIDEWALK:2, PARK:3, WATER:4, BUILDING:5, PLAZA:6, HILL:7 /* wild/steep, walkable not drivable */, BEACH:8, DECK:9 /* road bridge over water, use deckY */, OUT:10 };
 export const STYLE = { HOUSE:0, ROWHOUSE:1, APARTMENT:2, OFFICE_GLASS:3, OFFICE_STONE:4, TOWER_GLASS:5, TOWER_DECO:6, BRUTALIST:7, WAREHOUSE:8, RETAIL:9, PARKING:10, CIVIC:11,
-  LM_CAPITOL:12 /*domed*/, LM_SPIRE:13 /*signature tallest tower*/, LM_STADIUM:14, LM_STATION:15 /*grand rail terminal*/ };
+  LM_CAPITOL:12 /*domed*/, LM_SPIRE:13 /*signature tallest tower*/, LM_STADIUM:14, LM_STATION:15 /*grand rail terminal*/,
+  // round 2 (B). Typical size in cells nx*nz*ny; front (door, forecourt side) is local +z as always. Any size works, these look best:
+  FARMHOUSE:16 /*2x2..3x2 x1 (one cell = two floors), porch*/, BARN:17 /*3x5..4x7 x2, gambrel*/, SILO:18 /*2x2 x3-5, grain silo; put 1-3 beside a barn*/, SCHOOL:19 /*8x5..12x7 x2-3, wings + clock gable*/, CHURCH:20 /*3x6..4x8 x2-3 nave + steeple at the front*/,
+  MALL:21 /*14x9..24x14 x2-3, big box, atrium*/, STRIPMALL:22 /*8x2..16x3 x1, shop row with arcade*/, HOSPITAL:23 /*8x6..12x9 x6-12, podium + ward slabs + helipad*/, SLAB:24 /*9x2..14x2 x6-12, panel housing slab with balconies*/,
+  SUBURB:25 /*2x2..3x2 x1, detached house: garage, porch, gable/hip variants*/, GAS:26 /*3x3..4x3 x1, canopy at the front, kiosk at the back*/,
+  TOWER_MODERN:27 /*4x4..7x7 x18-45: diagrid, twisted, notched-corner, slot-cut glass towers*/, TOWER_TWINSLAB:28 /*5x4..8x5 x15-35: two offset slabs, masonry fins*/ };
 export const SEG = { BRIDGE:0, RAIL:1, HIGHWAY:2, STATION:3 };
 
 // ---------- heavy set-piece units (few, huge, individually simulated): own array next to `ships`. Owned by src/heavy/*. Field layout: HV in src/heavy/layout.js ----------

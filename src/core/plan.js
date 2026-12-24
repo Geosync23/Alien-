@@ -1,0 +1,26 @@
+// "Prepare defenses": the player's planning phase before the invasion. Pick a unit, tap the ground, turn the last one placed by its handle. The simulation places each battalion at once;
+// undoing or turning re-sends the whole list (clearPlace + place). Lives on top of Track (picking, markers).
+import { M, HALF, METRO } from '../shared/const.js'; import { maskAt } from '../shared/cityutil.js';
+// what, label, icon key, cost, tray hint
+export const PALETTE = [['infantry', 'Infantry', 'troops', 4], ['armor', 'Armor', 'armor', 6], ['mech', 'Mechanized', 'mech', 6], ['aa', 'Air defense', 'aa', 5], ['artillery', 'Artillery', 'artillery', 8], ['fob', 'Forward base', 'fob', 10]];
+export class Plan {
+  constructor(track, send, ui) { this.tr = track; this.send = send; this.ui = ui; this.list = []; this.what = 'infantry'; this.total = METRO ? 140 : 90; this.id = 1; this.on = false; this.cur = null; }
+  get spent() { return this.list.reduce((s, p) => s + p.cost, 0); }
+  start() { this.on = true; this.list = []; this.cur = null; const t = this.tr; t.arm = (p, x, y) => this.tap(p); const g = t.rig.g; t.goto(0, 0, METRO ? 2300 : 1500); t.rig.set({ pitch: .82, yaw: g.yaw }); this._sync(); }
+  end() { this.on = false; this.tr.arm = null; this.tr.extra = []; this.cur = null; this.ui.aim(null); }
+  free(x, z) { const C = this.tr.city, ok = (a, b) => { const m = maskAt(C, a, b); return m !== M.WATER && m !== M.OUT && m !== M.BUILDING && m !== M.DECK; }; if (ok(x, z)) return { x, z }; for (let r = 8; r < 90; r += 8) for (let a = 0; a < 6.28; a += .5) { const X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r; if (ok(X, Z)) return { x: X, z: Z }; } return null; }
+  tap(p) { const [what, label, , cost] = PALETTE.find(q => q[0] === this.what); if (this.spent + cost > this.total) return this.ui.say('The budget is spent. Undo something or begin the invasion'); let q; if (what === 'fob') { const b = this.tr.building(p.x, p.z), B = this.tr.city.buildings; if (b < 0) return this.ui.say('Tap a building to turn it into a forward base'); q = { x: B.x[b], z: B.z[b] }; if (this.list.some(o => o.what === 'fob' && Math.hypot(o.x - q.x, o.z - q.z) < 60)) return; } else { q = this.free(p.x, p.z); if (!q) return this.ui.say('Units need dry, open ground'); }
+    this._add({ what, label, cost, ...q, yaw: this.tr.rig.yaw + Math.PI }); }
+  _add(o) { o.id = this.id++; o.icon = this.tr.ui.icons[PALETTE.find(q => q[0] === o.what)[2]]; o.act = () => { this.cur = o; this._sync(); }; this.list.push(o); this.cur = o; this._send(o); this._sync(); }
+  _send(o) { this.send(o.what === 'fob' ? { cmd: 'fob', x: o.x, z: o.z } : { cmd: 'place', what: o.what, x: o.x, z: o.z, yaw: o.yaw }); }
+  _redo() { this.send({ cmd: 'clearPlace' }); for (const o of this.list) this._send(o); this._sync(); }
+  undo() { if (!this.list.length) return; const k = this.cur ? this.list.indexOf(this.cur) : this.list.length - 1; this.list.splice(k < 0 ? this.list.length - 1 : k, 1); this.cur = this.list[this.list.length - 1] || null; this._redo(); }
+  clear() { this.list = []; this.cur = null; this._redo(); }
+  _sync() { this.tr.extra = this.list; this.tr.t4 = 0; this.ui.plan(this); }
+  /** a sound defence for the hurried: covers the main objectives in turn until the budget is gone */
+  suggest() { const O = [...this.tr.city.objectives].sort((a, b) => (b.w || 0) - (a.w || 0)), kit = ['aa', 'infantry', 'armor', 'mech', 'infantry', 'artillery']; let n = 0; for (let r = 0; r < kit.length; r++) for (const o of O) { const c = PALETTE.find(q => q[0] === kit[r]); if (this.spent + c[3] > this.total) continue; const a = n++ * 2.4 + r, d = kit[r] === 'artillery' ? 330 : 90 + r * 22, q = this.free(o.x + Math.cos(a) * d, o.z + Math.sin(a) * d); if (!q || Math.abs(q.x) > HALF - 60 || Math.abs(q.z) > HALF - 60) continue; const l = Math.hypot(q.x, q.z); this._add({ what: c[0], label: c[1], cost: c[3], ...q, yaw: l > 200 ? Math.atan2(q.x, q.z) : a }); } }
+  // the turning handle: 74 px from the unit on screen, in the direction it faces
+  frame() { const o = this.cur; if (!this.on || !o || o.what === 'fob') return this.ui.aim(null); const m = this._m ||= { lift: 4 }, k = this._k ||= { lift: 4 }, R = this.tr.rig.dist * .09; m.wx = o.x; m.wz = o.z; k.wx = o.x + Math.sin(o.yaw) * R; k.wz = o.z + Math.cos(o.yaw) * R; m.gx = k.gx = undefined; this.tr._place(m); if (m.edge) return this.ui.aim(null); this.tr._place(k); const a = Math.atan2(k.y - m.y, k.x - m.x); this.ui.aim(m.x, m.y, k.edge ? this._a ?? a : this._a = a); }
+  turn(sx, sy) { const p = this.tr.pick(sx, sy), o = this.cur; if (!p || !o) return; if (Math.hypot(p.x - o.x, p.z - o.z) > 2) o.yaw = Math.atan2(p.x - o.x, p.z - o.z); }
+  turned() { this._redo(); }
+}

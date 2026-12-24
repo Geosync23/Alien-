@@ -1,18 +1,19 @@
 // Unit store shared by all combat modules: SoA arrays over the whole snapshot slot space, allocation, spatial hashes,
 // delayed damage queue, area damage, danger heat. No per-tick allocation.
-import { K, KIND_COUNT, TEAM, IS_AIR, EV, EXPL, CAUSE, SHOT, STRIDE, FL, HALF, M, TICK, blastRadius } from '../shared/const.js';
+import { K, KIND_COUNT, TEAM, IS_AIR, EV, EXPL, CAUSE, SHOT, STRIDE, FL, HALF, WORLD, M, TICK, blastRadius } from '../shared/const.js';
 import { maskAt, groundHeight } from '../shared/cityutil.js';
 let seed = 123456789 | 0;
 export function srnd(s) { seed = (s | 0) || 1; }
 export function rnd() { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) * 2.3283064365386963e-10; }
 export const rr = (a, b) => a + (b - a) * rnd();
-//                         AF   GUN   DROP  JET  HELI  MSL ATRP WALK HOV  HTRP TANK APC  AA   PED CAR
-export const HP =         [150, 1500, 1800, 95,  420,  1,  120, 3400, 520, 40,  520, 300, 240, 10, 45];
-export const RADIUS =     [6,   14,   16,   6,   7,    1,  .6,  5,    3,   .5,  3.4, 3,   3,   .4, 2.2];
+//                         AF   GUN   DROP  JET  HELI  MSL ATRP WALK HOV  HTRP TANK APC  AA   PED CAR  TRNS CARGO TRUCK POD
+export const HP =         [150, 1500, 1800, 95,  420,  1,  120, 3400, 520, 40,  520, 300, 240, 10, 45,  620, 1000, 130, 700];
+export const RADIUS =     [6,   14,   16,   6,   7,    1,  .6,  5,    3,   .5,  3.4, 3,   3,   .4, 2.2,  9,  16,  3,  3];
 export const ST_FREE = 0, ST_ALIVE = 1, ST_DYING = 2;
-export const GN = 512, GC = 8;       // ground hash: 8 m cells
+// The spatial hashes wrap around every 4096 m (& mask), so their size does not depend on the map; users always check real distances.
+export const GN = 512, GM1 = GN - 1, GC = 8;       // ground hash: 8 m cells
 export const AN = 64, AC = 64, AY = 18; // air hash: 64 m cubes
-export const HN = 64, HC = 64;       // heat / influence raster: 64 m cells
+export const HC = 64, HN = WORLD / HC;  // heat / influence raster: 64 m cells (64 | 144)
 const QN = 16384, QB = 128;
 export class Units {
   constructor(world) {
@@ -21,9 +22,9 @@ export class Units {
     const F = () => new Float32Array(N);
     this.st = new Uint8Array(N); this.kind = new Uint8Array(N); this.gen = new Uint16Array(N); this.fresh = new Uint8Array(N); this.mode = new Uint8Array(N); this.sub = new Uint8Array(N);
     this.x = F(); this.y = F(); this.z = F(); this.vx = F(); this.vy = F(); this.vz = F(); this.hp = F(); this.yaw = F(); this.aim = F(); this.pitch = F(); this.tmr = F(); this.cd = F(); this.t2 = F(); this.ph = F(); this.fire = F(); this.hurtT = F();
-    this.tgt = new Int32Array(N).fill(-1); this.tgen = new Uint16Array(N); this.grp = new Int16Array(N).fill(-1); this.gi = new Uint8Array(N); this.ammo = new Uint8Array(N); this.hero = new Uint8Array(N);
-    this.counts = new Int32Array(KIND_COUNT); this.lost = new Int32Array(KIND_COUNT); this.free = []; this.nfree = new Int32Array(KIND_COUNT);
-    for (let k = 0; k < KIND_COUNT; k++) { const o = this.off[k], c = this.caps[k], f = new Int32Array(c); for (let i = 0; i < c; i++) { f[i] = o + c - 1 - i; this.kind[o + i] = k; } this.free.push(f); this.nfree[k] = c; }
+    this.tgt = new Int32Array(N).fill(-1); this.tgen = new Uint16Array(N); this.grp = new Int16Array(N).fill(-1); this.dep = new Int16Array(N).fill(-1); /* deployment record, craft only */ this.tm = new Uint8Array(N); /* 1 = alien */ this.gi = new Uint8Array(N); this.ammo = new Uint8Array(N); this.hero = new Uint8Array(N);
+    this.pend = new Int32Array(KIND_COUNT); /* promised to craft and queues that have not unloaded yet */ this.counts = new Int32Array(KIND_COUNT); this.lost = new Int32Array(KIND_COUNT); this.free = []; this.nfree = new Int32Array(KIND_COUNT);
+    for (let k = 0; k < KIND_COUNT; k++) { const o = this.off[k], c = this.caps[k], f = new Int32Array(c); for (let i = 0; i < c; i++) { f[i] = o + c - 1 - i; this.kind[o + i] = k; this.tm[o + i] = TEAM[k] === 1 ? 1 : 0; } this.free.push(f); this.nfree[k] = c; }
     this.gHead = new Int32Array(GN * GN).fill(-1); this.next = new Int32Array(N); this.aHead = new Int32Array(AN * AN * AY).fill(-1);
     // delayed effects
     this.qh = new Int32Array(QB).fill(-1); this.qn = new Int32Array(QN); this.qf = 0; for (let i = 0; i < QN; i++) this.qn[i] = i + 1 < QN ? i + 1 : -1;
@@ -33,12 +34,12 @@ export class Units {
   }
   begin() { this.tick++; this.shotN = this.boomN = this.deathN = this.sparkN = this.missN = this.shieldN = 0; this.chipN = Math.max(0, this.chipN - 1.3); if (this.craterN > 0) this.craterN -= .05;
     if (this.tick % 10 === 0) { const h = this.heat; for (let i = 0; i < h.length; i++) h[i] = h[i] < .02 ? 0 : h[i] * .955; } }
-  alloc(k) { const n = this.nfree[k]; if (!n) return -1; const i = this.free[k][n - 1]; this.nfree[k] = n - 1; this.st[i] = ST_ALIVE; this.fresh[i] = 1; this.gen[i]++; this.hp[i] = HP[k]; this.vx[i] = this.vy[i] = this.vz[i] = 0; this.yaw[i] = this.aim[i] = this.pitch[i] = 0; this.mode[i] = this.sub[i] = 0; this.tmr[i] = this.cd[i] = this.t2[i] = this.fire[i] = this.hurtT[i] = 0; this.ph[i] = rnd() * 6.283; this.tgt[i] = -1; this.grp[i] = -1; this.ammo[i] = 0; this.hero[i] = 0; this.counts[k]++; return i; }
+  alloc(k) { const n = this.nfree[k]; if (!n) return -1; const i = this.free[k][n - 1]; this.nfree[k] = n - 1; this.st[i] = ST_ALIVE; this.fresh[i] = 1; this.gen[i]++; this.hp[i] = HP[k]; this.vx[i] = this.vy[i] = this.vz[i] = 0; this.yaw[i] = this.aim[i] = this.pitch[i] = 0; this.mode[i] = this.sub[i] = 0; this.tmr[i] = this.cd[i] = this.t2[i] = this.fire[i] = this.hurtT[i] = 0; this.ph[i] = rnd() * 6.283; this.tgt[i] = -1; this.grp[i] = -1; this.dep[i] = -1; this.ammo[i] = 0; this.hero[i] = 0; this.counts[k]++; return i; }
   release(i) { if (!this.st[i]) return; const k = this.kind[i]; if (this.st[i] === ST_ALIVE) this.counts[k]--; this.st[i] = ST_FREE; this.gen[i]++; this.grp[i] = -1; this.free[k][this.nfree[k]++] = i; const o = i * STRIDE; this.world.U[o + 7] = 0; }
   // ---------- hashes ----------
-  buildGround() { const h = this.gHead, nx = this.next, X = this.x, Z = this.z, st = this.st; h.fill(-1); for (let i = this.off[K.A_TROOP], e = this.N; i < e; i++) if (st[i] === 1) { const cx = (X[i] + HALF) >> 3, cz = (Z[i] + HALF) >> 3; if (cx < 0 || cz < 0 || cx >= GN || cz >= GN) continue; const c = cz * GN + cx; nx[i] = h[c]; h[c] = i; } }
-  buildAir() { const h = this.aHead; h.fill(-1); this._ins(this.off[0], this.off[1]); this._ins(this.off[K.H_JET], this.off[K.H_JET + 1]); }
-  _ins(a, b) { const h = this.aHead, nx = this.next, X = this.x, Y = this.y, Z = this.z, st = this.st; for (let i = a; i < b; i++) if (st[i] === 1) { const cx = (X[i] + HALF) >> 6, cz = (Z[i] + HALF) >> 6, cy = Y[i] >> 6; if (cx < 0 || cz < 0 || cy < 0 || cx >= AN || cz >= AN || cy >= AY) { nx[i] = -1; continue; } const c = (cy * AN + cz) * AN + cx; nx[i] = h[c]; h[c] = i; } }
+  buildGround() { const h = this.gHead, nx = this.next, X = this.x, Z = this.z, st = this.st; h.fill(-1); for (let p = 0; p < 2; p++) for (let i = this.off[p ? K.H_TRUCK : K.A_TROOP], e = p ? this.N : this.off[K.CIV_CAR + 1]; i < e; i++) if (st[i] === 1) { const c = (((Z[i] + HALF) >> 3) & GM1) * GN + (((X[i] + HALF) >> 3) & GM1); nx[i] = h[c]; h[c] = i; } }
+  buildAir() { const h = this.aHead; h.fill(-1); this._ins(this.off[0], this.off[1]); this._ins(this.off[K.A_DROPSHIP], this.off[K.H_HELI + 1]); this._ins(this.off[K.H_TRANSPORT], this.off[K.H_CARGO + 1]); }
+  _ins(a, b) { const h = this.aHead, nx = this.next, X = this.x, Y = this.y, Z = this.z, st = this.st; for (let i = a; i < b; i++) if (st[i] === 1) { const cx = (X[i] + HALF) >> 6, cz = (Z[i] + HALF) >> 6, cy = Y[i] >> 6; if (cy < 0 || cy >= AY) { nx[i] = -1; continue; } const c = (cy * AN + (cz & 63)) * AN + (cx & 63); nx[i] = h[c]; h[c] = i; } }
   addHeat(x, z, a) { const ix = (x + HALF) >> 6, iz = (z + HALF) >> 6; if (ix < 0 || iz < 0 || ix >= HN || iz >= HN) return; const i = iz * HN + ix, h = this.heat; if ((h[i] += a) > 12) h[i] = 12; }
   heatAt(x, z) { const ix = (x + HALF) >> 6, iz = (z + HALF) >> 6; return ix < 0 || iz < 0 || ix >= HN || iz >= HN ? 0 : this.heat[iz * HN + ix]; }
   // ---------- damage ----------
@@ -65,9 +66,9 @@ export class Units {
   // generic area damage to units (not structures)
   blast(x, y, z, r, dmg) { const X = this.x, Y = this.y, Z = this.z, st = this.st, r2 = r * r;
     if (r > 160) { for (let i = 0; i < this.N; i++) if (st[i] === 1) { const dx = X[i] - x, dy = (Y[i] - y) * .7, dz = Z[i] - z, d2 = dx * dx + dy * dy + dz * dz; if (d2 < r2) this._bl(i, dx, dz, Math.sqrt(d2), r, dmg); } return; }
-    const x0 = Math.max(0, (x - r + HALF) >> 3), x1 = Math.min(GN - 1, (x + r + HALF) >> 3), z0 = Math.max(0, (z - r + HALF) >> 3), z1 = Math.min(GN - 1, (z + r + HALF) >> 3), h = this.gHead, nx = this.next;
-    for (let cz = z0; cz <= z1; cz++) for (let cx = x0; cx <= x1; cx++) for (let i = h[cz * GN + cx], g = 0; i >= 0 && g < 400; g++) { const n = nx[i]; if (st[i] === 1) { const dx = X[i] - x, dy = Y[i] - y, dz = Z[i] - z, d2 = dx * dx + dy * dy * .5 + dz * dz; if (d2 < r2) this._bl(i, dx, dz, Math.sqrt(d2), r, dmg); } i = n; }
-    if (r >= 40) for (let k = 0; k < 6; k++) for (let i = this.off[k]; i < this.off[k + 1]; i++) if (st[i] === 1) { const dx = X[i] - x, dy = Y[i] - y, dz = Z[i] - z, d2 = dx * dx + dy * dy + dz * dz; if (d2 < r2) this._bl(i, dx, dz, Math.sqrt(d2), r, dmg); } }
+    const x0 = (x - r + HALF) >> 3, x1 = (x + r + HALF) >> 3, z0 = (z - r + HALF) >> 3, z1 = (z + r + HALF) >> 3, h = this.gHead, nx = this.next;
+    for (let cz = z0; cz <= z1; cz++) for (let cx = x0; cx <= x1; cx++) for (let i = h[(cz & GM1) * GN + (cx & GM1)], g = 0; i >= 0 && g < 400; g++) { const n = nx[i]; if (st[i] === 1) { const dx = X[i] - x, dy = Y[i] - y, dz = Z[i] - z, d2 = dx * dx + dy * dy * .5 + dz * dz; if (d2 < r2) this._bl(i, dx, dz, Math.sqrt(d2), r, dmg); } i = n; }
+    if (r >= 40) for (let k = 0; k < KIND_COUNT; k++) if (IS_AIR[k]) for (let i = this.off[k]; i < this.off[k + 1]; i++) if (st[i] === 1) { const dx = X[i] - x, dy = Y[i] - y, dz = Z[i] - z, d2 = dx * dx + dy * dy + dz * dz; if (d2 < r2) this._bl(i, dx, dz, Math.sqrt(d2), r, dmg); } }
   _bl(i, dx, dz, d, r, dmg) { if (r < 12 && (this.kind[i] === K.H_TROOP || this.kind[i] === K.A_TROOP)) dmg *= .72; const f = 1 - .75 * d / r, k = Math.min(26, 5 + dmg * f * .06) / (d + .5); this.hurt(i, dmg * f, dx * k, 3 + Math.min(15, dmg * f * .05) + rnd() * 4, dz * k); }
   // city-killer front: progressively kills / flings units as it passes
   wave(x, z, maxR, dur, strength = 1) { this.waves.push({ x, z, maxR, dur, s: strength, t: 0, r: 0 }); }

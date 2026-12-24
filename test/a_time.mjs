@@ -1,0 +1,1 @@
+import { generateCity } from '../src/city/gen.js'; const t=performance.now(); const c=generateCity(+(process.argv[2]||7)); console.log('gen ms',performance.now()-t|0,'bld',c.buildings.count,'edges',c.roads.edges.count,'segs',c.segs.count,'props',c.props.count,'mem',process.memoryUsage().rss>>20);

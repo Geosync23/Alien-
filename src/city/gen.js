@@ -1,13 +1,13 @@
 // City generator. Pure, deterministic. See CONTRACT.md "City object". Extra fields used by CityRenderer: look, quays, paths, bridges, transit, extras.
 // segs.pitch: positive = the deck rises toward local +z, i.e. THREE rotation.x = -pitch (order YXZ). segs y = deck top at the centre.
-import { WORLD, HALF, M, CW, CH, STYLE, SEG } from '../shared/const.js'; import { mulberry, fbm, hash2i } from '../shared/rng.js'; import { groundHeight, surfaceHeight } from '../shared/cityutil.js';
-import { ART, SITES, LAKE, ISLET, PIERS, DISTRICTS, sstep, lerp, catmull, resample, shoreDist, lakeDist, pierDist, baseHeight, districtAt, isBeach, QW, FLEET } from './shape.js'; import { Planar, contours } from './planar.js'; import { LOOK } from './props.js'; import { placeProps } from './dress.js';
+import { METRO, WORLD, HALF, M, CW, CH, STYLE, SEG } from '../shared/const.js'; import { mulberry, fbm, hash2i } from '../shared/rng.js'; import { groundHeight, surfaceHeight } from '../shared/cityutil.js';
+import { ART, SITES, LAKE, ISLET, PIERS, DISTRICTS, sstep, lerp, catmull, resample, shoreDist, lakeDist, pierDist, baseHeight, districtAt, isBeach, QW, FLEET } from './shape.js'; import { Planar, contours } from './planar.js'; import { LOOK } from './props.js'; import { placeProps } from './dress.js'; import { generateMetro } from './metro.js';
 const D = { CORE: 0, MERIDIAN: 1, OLD: 2, ISLE: 3, HILL: 4, DOCKS: 5, INNER: 6, EAST: 7, BEACH: 8, SUBURB: 9, GOV: 10, LOFT: 11, PARK: 12 };
 // per district: target block area, max block length, street half width, sidewalk, split jitter, bend
 const BP = { 0: [7800, 125, 6.5, 5, .12, 0], 1: [8200, 130, 6.5, 5, .1, 0], 2: [3700, 95, 4.1, 2.2, .26, .05], 3: [4200, 105, 4.3, 2.2, .2, .04], 4: [12500, 200, 5.5, 2.6, .16, .07], 5: [21000, 220, 7, 3, .1, 0], 6: [9400, 160, 6.2, 4, .14, .02], 7: [8600, 150, 6.2, 3.6, .16, .04], 8: [8200, 150, 6, 3.6, .14, .04], 9: [13000, 210, 5.6, 3, .18, .09], 10: [13000, 180, 6.5, 5, .1, 0], 11: [11500, 160, 6.5, 3.4, .12, 0] };
-export function sidewalkOf(hw) { return hw < 4.9 ? 2.2 : hw < 5.1 ? 2.6 : hw < 5.8 ? 2.8 : hw < 7.2 ? 3.8 : hw < 10 ? 4.4 : 5; }
+export function sidewalkOf(hw) { return hw < 3.9 ? .6 : hw < 4.9 ? 2.2 : hw < 5.1 ? 2.6 : hw < 5.8 ? 2.8 : hw < 7.2 ? 3.8 : hw < 10 ? 4.4 : 5; }
 export const PARKS = [{ x: -235, z: -800, rx: 262, rz: 205, name: 'Solace Park' }, { x: 250, z: 960, rx: 78, rz: 70, name: 'Tanner Green' }, { x: -900, z: 300, rx: 70, rz: 62, name: 'Bellhill Gardens' }, { x: 1420, z: 260, rx: 95, rz: 75, name: 'Meridian Lawn' }, { x: -1530, z: -1480, rx: 215, rz: 190, name: 'Cinder Crown', wild: 1 }, { x: 1760, z: -1330, rx: 120, rz: 90, name: 'Northgate Fields', field: 1 }, { x: -480, z: 1260, rx: 80, rz: 60, name: 'Mouthside Park' }, { x: -1780, z: 600, rx: 110, rz: 100, name: 'Fallow Common', field: 1 }];
-export function generateCity(seed = 7) {
+export function generateCity(seed = 7) { if (METRO) return generateMetro(seed); // everything below is the classic map and must not change its output (test/a_hash.mjs)
   const R = mulberry(seed * 7919 + 13), rr = (a, b) => a + (b - a) * R(), ri = (a, b) => Math.floor(a + (b - a + 1) * R());
   // ---------- land & water ----------
   const n = 513, cell = 8, h = new Float32Array(n * n), sd = new Float32Array(n * n), wd = new Float32Array(n * n);

@@ -1,9 +1,12 @@
 // Pure, deterministic landmark placement from the city data. placeLandmarks(city) -> [{kind,x,y,z,yaw,r,clear:[[x,z,r]..]}]
-import { HALF, M, CH } from '../shared/const.js'; import { surfaceHeight, groundHeight, maskAt } from '../shared/cityutil.js';
+import { HALF, M, CH, METRO } from '../shared/const.js'; import { surfaceHeight, groundHeight, maskAt } from '../shared/cityutil.js';
 const cache = new WeakMap();
 export function placeLandmarks(city) { let L = cache.get(city); if (!L) cache.set(city, L = place(city)); return L; }
-function place(city) {
-  const n = 1024, K = city.mask.kind, bad = new Uint8Array(n * n), D = new Float32Array(n * n), S = city.segs; for (let i = 0; i < n * n; i++) { const q = K[i]; bad[i] = q === M.LOT || q === M.PARK || q === M.PLAZA || q === M.HILL ? 0 : 1; }
+function place(city) { if (METRO) return placeMetro(city);
+  return placeClassic(city); }
+function placeMetro(city) { return placeClassic(city); }
+function placeClassic(city) {
+  const n = city.mask.n, K = city.mask.kind, bad = new Uint8Array(n * n), D = new Float32Array(n * n), S = city.segs; for (let i = 0; i < n * n; i++) { const q = K[i]; bad[i] = q === M.LOT || q === M.PARK || q === M.PLAZA || q === M.HILL ? 0 : 1; }
   for (let i = 0; i < S.count; i++) { if (S.kind[i] === 0) continue; const L = S.len[i] / 2, w = S.width[i] / 2 + 4, s = Math.sin(S.rot[i]), c = Math.cos(S.rot[i]); for (let a = -L; a <= L; a += 3) for (let b = -w; b <= w; b += 3) { const X = (S.x[i] + s * a + c * b + HALF) >> 2, Z = (S.z[i] + c * a - s * b + HALF) >> 2; if (X >= 0 && Z >= 0 && X < n && Z < n) bad[Z * n + X] = 1; } }
   const q2 = Math.SQRT2; for (let i = 0; i < n * n; i++) D[i] = bad[i] ? 0 : 1e4; for (let z = 0; z < n; z++) D[z * n] = D[z * n + n - 1] = 0; for (let x = 0; x < n; x++) D[x] = D[(n - 1) * n + x] = 0;
   for (let z = 1; z < n; z++) for (let x = 1; x < n - 1; x++) { const i = z * n + x; if (D[i]) D[i] = Math.min(D[i], D[i - 1] + 1, D[i - n] + 1, D[i - n - 1] + q2, D[i - n + 1] + q2); } for (let z = n - 2; z >= 0; z--) for (let x = n - 2; x > 0; x--) { const i = z * n + x; if (D[i]) D[i] = Math.min(D[i], D[i + 1] + 1, D[i + n] + 1, D[i + n + 1] + q2, D[i + n - 1] + q2); }
@@ -28,7 +31,7 @@ function place(city) {
   // ---- docks
   const docks = spots.filter(s => s.kind === 'dock').sort((a, b) => b.r - a.r); if (docks[0]?.r > 46) add('refinery', docks[0].x, docks[0].z, ang(docks[0].x, docks[0].z), Math.min(66, docks[0].r), { y: docks[0].y }); if (docks[1]?.r > 44) add('power', docks[1].x, docks[1].z, ang(docks[1].x, docks[1].z), Math.min(56, docks[1].r), { y: docks[1].y });
   // ---- plazas: each landmark takes the best remaining one
-  const pz = spots.filter(s => s.kind === 'plaza' && s.r >= 21 && Math.max(Math.abs(s.x), Math.abs(s.z)) < 1990); const take = (minR, score) => { let b = -1, bs = 1e9; pz.forEach((p, i) => { if (p.r < minR || !freeOf(p.x, p.z, minR)) return; const s = score(p) + (p.reserved ? 0 : 260); if (s < bs) { bs = s; b = i; } }); return b < 0 ? null : pz.splice(b, 1)[0]; }; const d2 = (x, z) => p => Math.hypot(p.x - x, p.z - z); let p;
+  const pz = spots.filter(s => s.kind === 'plaza' && s.r >= 21 && Math.max(Math.abs(s.x), Math.abs(s.z)) < HALF - 58); const take = (minR, score) => { let b = -1, bs = 1e9; pz.forEach((p, i) => { if (p.r < minR || !freeOf(p.x, p.z, minR)) return; const s = score(p) + (p.reserved ? 0 : 260); if (s < bs) { bs = s; b = i; } }); return b < 0 ? null : pz.splice(b, 1)[0]; }; const d2 = (x, z) => p => Math.hypot(p.x - x, p.z - z); let p;
   if (p = take(24, d2(20, -80))) add('media', p.x, p.z, ang(p.x, p.z), 24, { y: p.y }); if (p = take(26, p => Math.hypot(p.x, p.z) * .5 - p.r * 14)) add('fountain', p.x, p.z, ang(p.x, p.z), 26, { y: p.y }); if (p = take(21, d2(-650, 300))) add('clock', p.x, p.z, ang(p.x, p.z), 14, { y: p.y, clear: [[p.x, p.z, 18]] }); if (p = take(24, d2(600, 100))) { const B = city.buildings; let jib = 38; for (let i = 0; i < B.count; i++) { const d = Math.hypot(B.x[i] - p.x, B.z[i] - p.z); if (d < 80 && B.y[i] + B.ny[i] * CH > p.y + 48) jib = Math.min(jib, d - Math.hypot(B.nx[i], B.nz[i]) * 3.5 - 18); } add('site', p.x, p.z, ang(p.x, p.z), 24, { y: p.y, jib: Math.max(15, jib) }); }
   return out;
 }
