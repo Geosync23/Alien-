@@ -1,6 +1,12 @@
 # History and decisions
 Newest first. Add an entry for every release and every notable decision, including what was tried and dropped.
 
+## Release 3 (24 December 2026)
+**Asked for:** heavier impact on ground troops, a human nuke, motherships that reposition and fire again, aircraft that do not pop into view, a Defense mode, a fourth map between Metro and Megacity, map choice in every mode, a more polished title and loading screen with new taglines.
+**Built:** `sim/defense.js` and `shared/defense.js` (three resources, key sites, morale, alien commander), `core/defend.js`, nuke logic and cloud, three damage stages for motherships, runway, carrier and long-range arrivals, flung soldiers, Capital map, base-road fix, landmark damage in the simulation.
+**Decisions:** defeat is morale reaching zero, and losing the city's limit makes morale collapse, which joins the two alien goals the owner named. Ordinary weapons only strip a mothership's shield in this mode, so the three laser hits matter. Income per map is equalised. Morale stops recovering while a mothership goes unharmed, otherwise doing nothing survived.
+**Bugs worth remembering:** hooks meant for Defense mode ran in every mode and would have crashed each city beam; twice a `//` comment pasted into a long line disabled code.
+
 ## Release 2 (24 December 2026)
 **Asked for:** a city about five times larger that tapers naturally; then twice as large again; then one contiguous sprawl instead of towns; believable troop arrival, bases, forward bases, a setup phase; a way to track battles; smoother frames; keep the old map.
 **Built:** maps as start-up constants (`MAP`), Metro and Megacity generators, countryside, military bases and 12 more landmarks, 13 building styles, transports, paratroopers, drop pods, named battles and `ops()`, tracking, tactical map, planning, frame scheduler, pre-built city files, crash guard.
