@@ -3,6 +3,7 @@
 import { M, HALF, METRO } from '../shared/const.js'; import { maskAt } from '../shared/cityutil.js';
 // what, label, icon key, cost, tray hint
 export const PALETTE = [['infantry', 'Infantry', 'troops', 4], ['armor', 'Armor', 'armor', 6], ['mech', 'APCs', 'mech', 6], ['aa', 'Air defense', 'aa', 5], ['artillery', 'Artillery', 'artillery', 8], ['fob', 'Forward base', 'fob', 10]];
+const MAXFOB = 6; // same limit as the simulation (theatre.js cmdFob)
 const LATE = new Set(['artillery', 'fob']);
 export class Plan {
   constructor(track, send, ui) { this.tr = track; this.send = send; this.ui = ui; this.list = []; this.what = 'infantry'; this.total = METRO ? 140 : 90; this.id = 1; this.on = false; this.cur = null; }
@@ -10,7 +11,7 @@ export class Plan {
   start() { this.on = true; this.list = []; this.cur = null; const t = this.tr; t.arm = (p, x, y) => this.tap(p); const g = t.rig.g; t.goto(0, 0, METRO ? 2300 : 1500); t.rig.set({ pitch: .82, yaw: g.yaw }); this._sync(); }
   end() { for (const o of this.list) if (LATE.has(o.what)) this._send(o); this.on = false; this.tr.arm = null; this.tr.extra = []; this.cur = null; this.ui.aim(null); }
   free(x, z) { const C = this.tr.city, ok = (a, b) => { const m = maskAt(C, a, b); return m !== M.WATER && m !== M.OUT && m !== M.BUILDING && m !== M.DECK; }; if (ok(x, z)) return { x, z }; for (let r = 8; r < 90; r += 8) for (let a = 0; a < 6.28; a += .5) { const X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r; if (ok(X, Z)) return { x: X, z: Z }; } return null; }
-  tap(p) { const [what, label, , cost] = PALETTE.find(q => q[0] === this.what); if (this.spent + cost > this.total) return this.ui.say('The budget is spent. Undo something or begin the invasion'); let q; if (what === 'fob') { const b = this.tr.building(p.x, p.z), B = this.tr.city.buildings; if (b < 0) return this.ui.say('Tap a building to turn it into a forward base'); q = { x: B.x[b], z: B.z[b] }; if (this.list.some(o => o.what === 'fob' && Math.hypot(o.x - q.x, o.z - q.z) < 60)) return; } else { q = this.free(p.x, p.z); if (!q) return this.ui.say('Units need dry, open ground'); }
+  tap(p) { const [what, label, , cost] = PALETTE.find(q => q[0] === this.what); if (what === 'fob' && this.list.filter(o => o.what === 'fob').length >= MAXFOB) return this.ui.say('Six forward bases is the limit. Undo one to move it'); if (this.spent + cost > this.total) return this.ui.say('The budget is spent. Undo something or begin the invasion'); let q; if (what === 'fob') { const b = this.tr.building(p.x, p.z), B = this.tr.city.buildings; if (b < 0) return this.ui.say('Tap a building to turn it into a forward base'); q = { x: B.x[b], z: B.z[b] }; if (this.list.some(o => o.what === 'fob' && Math.hypot(o.x - q.x, o.z - q.z) < 60)) return; } else { q = this.free(p.x, p.z); if (!q) return this.ui.say('Units need dry, open ground'); }
     this._add({ what, label, cost, ...q, yaw: this.tr.rig.yaw + Math.PI }); }
   _add(o) { o.id = this.id++; o.icon = this.tr.ui.icons[PALETTE.find(q => q[0] === o.what)[2]]; o.act = () => { this.cur = o; this._sync(); }; this.list.push(o); this.cur = o; if (!LATE.has(o.what)) this._send(o); this._sync(); }
   _send(o) { this.send(o.what === 'fob' ? { cmd: 'fob', x: o.x, z: o.z } : { cmd: 'place', what: o.what, x: o.x, z: o.z, yaw: o.yaw }); }
