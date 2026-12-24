@@ -1,10 +1,10 @@
 // Main-thread height raster of everything standing (4 m texels). Camera collision and cinematic line-of-sight use it.
 import { HALF, MASK_N as N, MASK_CELL as CELL, CW, CH, EV, EV_STRIDE } from '../shared/const.js';
 import { surfaceHeight } from '../shared/cityutil.js'; import { buildMassing } from '../structures/massing.js';
-const U = .05, NONE = -20000; // stored as Int16 in 5 cm steps: 2 MB classic, 10 MB metro
+const U = .05, NONE = -20000, TN = Math.ceil(N / 64); // sparse: 64x64 texel tiles exist only where buildings are, Int16 in 5 cm steps
 export class Skyline {
   constructor(city) {
-    this.city = city; const B = this.B = city.buildings, n = B.count, H = this.h = new Int16Array(N * N).fill(NONE);
+    this.city = city; const B = this.B = city.buildings, n = B.count, T = this.tile = new Int32Array(TN * TN).fill(-1); let nt = 0; for (let b = 0; b < n; b++) { const r = Math.hypot(B.nx[b], B.nz[b]) * CW / 2 + CELL, c = v => Math.max(0, Math.min(TN - 1, ((v + HALF) / CELL / 64) | 0)); for (let z = c(B.z[b] - r); z <= c(B.z[b] + r); z++) for (let x = c(B.x[b] - r); x <= c(B.x[b] + r); x++) if (T[z * TN + x] < 0) T[z * TN + x] = nt++ << 12; } const H = this.h = new Int16Array(nt << 12).fill(NONE);
     this.top = new Float32Array(n); this.tall = []; // tall: building ids over 60 m, tallest first
     for (let b = 0; b < n; b++) {
       let occ; try { occ = buildMassing(B, b); } catch { occ = null; } const nx = B.nx[b], ny = B.ny[b], nz = B.nz[b], base = B.y[b]; let top = 0;
@@ -15,7 +15,7 @@ export class Skyline {
   }
   _cols(b, f) { const B = this.B, c = Math.cos(B.rot[b]), s = Math.sin(B.rot[b]), nx = B.nx[b], nz = B.nz[b]; // 2x2 samples per 7 m cell, enough for a 4 m raster
     for (let iz = 0; iz < nz * 2; iz++) for (let ix = 0; ix < nx * 2; ix++) { const lx = (ix * .5 + .25 - nx / 2) * CW, lz = (iz * .5 + .25 - nz / 2) * CW; const i = this.idx(B.x[b] + lx * c + lz * s, B.z[b] - lx * s + lz * c); if (i >= 0) f(i, ix >> 1, iz >> 1); } }
-  idx(x, z) { const ix = ((x + HALF) / CELL) | 0, iz = ((z + HALF) / CELL) | 0; return x < -HALF || z < -HALF || ix >= N || iz >= N ? -1 : iz * N + ix; }
+  idx(x, z) { const ix = ((x + HALF) / CELL) | 0, iz = ((z + HALF) / CELL) | 0; if (x < -HALF || z < -HALF || ix >= N || iz >= N) return -1; const t = this.tile[(iz >> 6) * TN + (ix >> 6)]; return t < 0 ? -1 : t + ((iz & 63) << 6) + (ix & 63); }
   /** highest standing thing at a point, never below ground/deck/water */
   at(x, z) { const i = this.idx(x, z), g = Math.max(0, surfaceHeight(this.city, x, z)); return i < 0 ? g : Math.max(g, this.h[i] * U); }
   built(x, z) { const i = this.idx(x, z); return i < 0 ? -1e3 : this.h[i] * U; }

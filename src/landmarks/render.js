@@ -48,7 +48,7 @@ class Landmark {
     this.hooks.tick?.(this, dt, this.sys.t); const pw = this.power < 1 ? (this.power <= 0 ? 0 : R() < .12 ? .2 : this.power) : 1; if (pw !== this.pt) { this.pt = pw; for (const p of this.P) this.sys.data[p.i * 20 + 12] = p.broken ? 0 : pw; this.sys.dirty = true; }
     return A.length || T.length || this.hinges.length || this.emit.length || cool || this.power < 1 && this.power > 0; }
 }
-const START = 220; // ms of building allowed in the constructor
+const START = 140; // ms of building allowed in the constructor
 function free() { this.array = null; } // the CPU copy is not needed once the GPU has it
 export class LandmarkRenderer {
   // Lazy: the constructor only places everything and builds the light (far) geometry of the nearest sites for ~START ms; the rest follows one per frame, close-up detail in small slices when the camera approaches.
