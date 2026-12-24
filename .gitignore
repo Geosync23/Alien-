@@ -1,3 +1,5 @@
-node_modules
-shots
-dist
+node_modules/
+shots/
+dist/
+*.cpuprofile
+.DS_Store
