@@ -2,12 +2,19 @@
 import * as THREE from 'three';
 import { HALF, WORLD, METRO } from '../shared/const.js';
 import { noiseTexture } from './noise.js';
+// id = the preset the player picked; name = the detail tier that tables across the renderer are keyed by (low, med, high, ultra). The two lightest presets share the low tier
+// and cut further through their own numbers. `units` is only the DEFAULT army size of a preset: the player may choose army size separately (ARMY, main.js).
+export const PRESETS_ORDER = ['min', 'vlow', 'low', 'med', 'high', 'ultra'];
+export const ARMY = { small: .25, standard: .4, large: .65, huge: 1, extreme: 1.5 };
 export const QUALITY = {
+  min:   { name: 'low',   units: .4, dpr: .75, shadow: 512,  lights: 2, particles: 6000,  debris: 700,  props: .25, bloom: true, msaa: 0, lod: .5 },
+  vlow:  { name: 'low',   units: .4, dpr: .95, shadow: 1024, lights: 3, particles: 9000,  debris: 1000, props: .35, bloom: true, msaa: 0, lod: .72 },
   low:   { name: 'low',   units: .4, dpr: 1.15,  shadow: 1024, lights: 4, particles: 12000, debris: 1500, props: .45, bloom: true, msaa: 0 },
   med:   { name: 'med',   units: .65, dpr: 1.7, shadow: 2048, lights: 6, particles: 24000, debris: 3000, props: .75, bloom: true, msaa: 0 },
   high:  { name: 'high',  units: 1.,  dpr: 1.6,  shadow: 2048, lights: 8, particles: 48000, debris: 6000, props: 1, bloom: true, msaa: 4 },
   ultra: { name: 'ultra', units: 1.5, dpr: 2.0,  shadow: 4096, lights: 8, particles: 90000, debris: 12000, props: 1, bloom: true, msaa: 4 },
 };
+for (const k in QUALITY) { QUALITY[k].id = k; QUALITY[k].lod ??= 1; } // lod: extra multiplier on detail distances
 export const NLIGHT = 8, NSHIP = 3, NSHOCK = 4, NDET = 20;
 export function createEnv(quality) {
   const white = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); white.needsUpdate = true;
