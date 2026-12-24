@@ -37,7 +37,11 @@ export const farVertex = `
 export const fragmentPars = `uniform float uClk; uniform highp sampler2D uBld;
 float puls(float x,float a,float b,float w){ float k=b-a; vec2 e=vec2(x-w*.5,x+w*.5); vec2 i=floor(e)*k+clamp(fract(e)-a,0.,k); return clamp((i.y-i.x)/w,0.,1.); }
 float lin(float x,float w,float px){ float d=abs(fract(x+.5)-.5); return 1.-smoothstep(w,w+px,d); }
+#ifdef LITE
+vec3 skyR(vec3 R, float ao){ float s=max(dot(R,uSunDir),0.); vec3 sk=mix(mix(uFogColor,uFogSun,s*s*s*s*.8),uSkyColor*vec3(.6,.75,1.),clamp(R.y*1.8,0.,1.))+uFogSun*(.05+1.6*pow(s,60.)); return mix(sk,uGroundColor*.55,smoothstep(.22,.18,R.y))*mix(.75,1.,ao); }
+#else
 vec3 skyR(vec3 R, float ao){ float az=atan(R.x,R.z)*9.; float i=floor(az); float hh=mix(hash11(i+3.),hash11(i+4.),step(.5,fract(az)))*.34+.03; float s=max(dot(R,uSunDir),0.); vec3 sk=mix(mix(uFogColor,uFogSun,pow(s,4.)*.8),uSkyColor*vec3(.6,.75,1.),clamp(R.y*1.8,0.,1.)); float cl=smoothstep(.45,.75,noise2(R.xz/(abs(R.y)+.25)*2.2)); sk+=uFogSun*(.22*cl*(1.-R.y)+1.6*pow(s,60.)); vec3 bd=mix(uGroundColor*.55,uFogSun*.22,max(0.,-dot(R.xz,uSunDir.xz))); float below=smoothstep(hh+.02,hh-.02,R.y); return mix(sk,bd,below)*mix(.75,1.,ao); }
+#endif
 vec3 warmLamp(float h){ return h<.55?vec3(1.,.62,.28):h<.85?vec3(1.,.8,.55):vec3(.65,.82,1.); }`;
 export const surface = `{
  bool fall=vK>=128; int kd=vK&63; ivec2 sc=ivec2((vB&127)*8,vB>>7); vec4 P1=texelFetch(uBld,sc+ivec2(1,0),0),P2=texelFetch(uBld,sc+ivec2(2,0),0),P5=texelFetch(uBld,sc+ivec2(5,0),0); vec3 ln=normalize(vLN); if((vK&64)!=0){ ln=normalize(vec3(vLN.xz*vA.z/max(length(vLN.xz),1e-5),vLN.y).xzy); s.normal=normalize(vec3(vWN.xz*vA.z/max(length(vWN.xz),1e-5),vWN.y).xzy); } float dp=max(length(dFdx(vL)),length(dFdy(vL)))+1e-4; float dist=length(uCam-wpos); float bs=fract(P2.w); int sty=int(P2.w);
@@ -46,7 +50,7 @@ export const surface = `{
  int DL=TX_CONCRETE; vec2 DM=detailMap(vL,ln), DU=DM/3.; float DK=0.;
  if(kd==0){ // ---------- facade
   vec4 P3=texelFetch(uBld,sc+ivec2(3,0),0),P4=texelFetch(uBld,sc+ivec2(4,0),0),P6=texelFetch(uBld,sc+ivec2(6,0),0),P7=texelFetch(uBld,sc+ivec2(7,0),0); int pt0=int(P4.w+.5), pat=pt0==8||pt0==9?3:pt0==10?0:pt0; bool bare=sty==17||sty==18||sty==20||sty==21; bool blank=vA.x>.002; float len=2.*(abs(tg.x)*P1.x+abs(tg.y)*P1.y); float bw=len/max(1.,floor(len/P3.x+.5));
-  vec3 V=uCam-wpos; V/=dist; float b0w=texelFetch(uBld,sc,0).w, cr=cos(b0w), sr=sin(b0w); vec3 Vl=vec3(V.x*cr-V.z*sr,V.y,V.x*sr+V.z*cr); float vn=max(dot(Vl,ln),.08), vt=dot(Vl.xz,tg); bool nearD=dist<170.&&!fall&&dp<.12;
+  vec3 V=uCam-wpos; V/=dist; float b0w=texelFetch(uBld,sc,0).w, cr=cos(b0w), sr=sin(b0w); vec3 Vl=vec3(V.x*cr-V.z*sr,V.y,V.x*sr+V.z*cr); float vn=max(dot(Vl,ln),.08), vt=dot(Vl.xz,tg); bool nearD=dist<LITE_N(170.,80.)&&!fall&&dp<.12;
   // wall material
   vec3 a=wall*(.86+.28*bn); float ro=.88;
   float DW=1.;
