@@ -12,7 +12,7 @@ export function placeProps(city, g) {
   E.forEach((e, i) => { const a = nd[e.a], b = nd[e.b], L = e.len, dx = (b.x - a.x) / L, dz = (b.z - a.z) / L, rot = Math.atan2(dx, dz), hw = e.hw, t0 = trim[i * 2], t1 = trim[i * 2 + 1], mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2; if (e.country) { if (!e.bridge) countryRoad(e, i, a, b, L, dx, dz, rot); return; } const av = hw > 9; const el = under(mx, mz); const c = coreD(mx, mz);
     if (e.bridge) { return; } const palm = mz > 1180 && mx < -300 || hw === 7.5 && mz > 1250 && mx < 600; const wood = mx < -900 && mz < -700; const rs = fbm(mx * .006, mz * .006, 2);
     for (const sd of [1, -1]) { // sd=1: right-hand side of a->b is (-dz,dx)... lateral = sd * (dz,-dx)
-      const lx = dz * sd, lz = -dx * sd; const pos = (s, o) => [a.x + dx * s + lx * o, a.z + dz * s + lz * o]; const s0 = t0 + .6, s1 = L - t1 - .6; if (s1 - s0 < 3) continue; { const p = pos((s0 + s1) / 2, hw + .15); add(P.KERB, p[0], p[1], rot, s1 - s0); }
+      const lx = dz * sd, lz = -dx * sd; const pos = (s, o) => [a.x + dx * s + lx * o, a.z + dz * s + lz * o]; const s0 = t0 + .6 + (e.ea ? 8.2 : 0), s1 = L - t1 - .6 - (e.eb ? 8.2 : 0); if (s1 - s0 < 3) continue; { const p = pos((s0 + s1) / 2, hw + .15); add(P.KERB, p[0], p[1], rot, s1 - s0); }
       const nearJ0 = t0 > 0 ? s0 + 8 : 0, nearJ1 = t1 > 0 ? s1 - 8 : L; const faceRoad = Math.atan2(-lx, -lz), fwd = sd > 0 ? rot + Math.PI : rot; const heavy = hw > 5.4 && !(av && el && hw < 12);
       const works = hw > 4.8 && R() < .035 && s1 - s0 > 30;
       if (hw > 4.8) { const pr = (hw === 7.5 ? .4 : c < 700 ? .72 : av ? .5 : wood ? .38 : .55); for (let s = nearJ0 + 3 + R() * 2; s < nearJ1 - 3; s += rr(5.9, 7)) if (R() < pr && !(works && Math.abs(s - (s0 + s1) / 2) < 8.2)) { const p = pos(s, hw - 1.25), t = car(); add(t, p[0], p[1], fwd + rr(-.03, .03) + (R() < .06 ? Math.PI : 0), 1); if (t === P.TRUCK) s += 2.5; } }
@@ -70,5 +70,6 @@ export function placeProps(city, g) {
   { const S = SITES.capitol; for (let i = -4; i <= 4; i++) add(P.FLAG, -868, S.z + i * 11, Math.PI / 2, 1); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; add(P.FLAG, SITES.spire.x + Math.sin(a) * 58, SITES.spire.z + Math.cos(a) * 58, a, .9); } }
   for (let x = -2030; x < -1060; x += 5.5) for (let k = 0; k < 6; k++) { const z = 1700 - k * 7 + rr(-2, 2); let zz = z; while (W(x, zz) < 14 + k * 8 && zz > 1300) zz -= 4; if (R() < .55 && W(x, zz) < 62) add(P.PARASOL, x + rr(-1, 1), zz, R() * 6, 1); }
   for (let x = -2030; x < -1060; x += 14) { let z = 1720; while (W(x, z) < 60 && z > 1300) z -= 4; if (roadClear(x, z, 1)) add(P.TREE_PALM, x, z, R() * 6, rr(.9, 1.3)); }
+  if (g.geo?.extra) { const x = g.geo.extra; for (const p of x.paths) paths.push(p); for (const p of x.props) add(p.type, p.x, p.z, p.rot || 0, p.scale || 1); }
   city.paths = Float32Array.from(paths); city.props = { count: T.length, type: Uint8Array.from(T), x: Float32Array.from(X), y: Float32Array.from(Y), z: Float32Array.from(Z), rot: Float32Array.from(A), scale: Float32Array.from(S), seed: Uint16Array.from(Q) }; }
 

@@ -8,6 +8,7 @@ import { buildMassing, RubbleField, Tiles, depositCell, depositStrip } from './m
 const HP =        [60,  75, 90, 80, 110, 85, 110, 165, 65, 70, 125, 130, 140, 125, 150, 115,   55, 52, 70, 95, 105, 85, 65, 105, 100, 55, 60, 95, 100]; // FARM BARN SILO SCH CHU MALL STRIP HOSP SLAB SUB GAS MOD TWS
 const FAIL =      [.5, .45, .4, .4, .42, .44, .38, .26, .34, .45, .42, .36, .3, .36, .2, .3,   .5, .42, .45, .4, .4, .32, .45, .38, .42, .5, .45, .42, .42]; // a storey fails when aliveFrac < FAIL * loadFrac
 const HC = 32, HB = WORLD / HC, WORK = 26000;   // spatial hash; support/collapse work units (cells) per tick
+const FOBBAD = new Set([STYLE.HOUSE, STYLE.SUBURB, STYLE.FARMHOUSE, STYLE.CHURCH]);
 const SEG_HP = [340, 230, 280, 260];
 
 // A dozen buildings wrecked in every way there is, before the battle: the engine compiles the hot paths during loading instead of during the first collapse (a cold first collapse took 5-40 ms on a laptop core).
@@ -70,6 +71,13 @@ export class Destruct {
   // building index standing at a point, or -1
   solidAt(x, y, z) { const b = this.at(x, z); if (b < 0 || !this.alive[b]) return -1; const B = this.city.buildings, iy = Math.floor((y - B.y[b]) / CH); if (iy < 0 || iy >= B.ny[b]) return -1; const dx = x - B.x[b], dz = z - B.z[b], c = this.cos[b], s = this.sin[b], nx = B.nx[b], nz = B.nz[b], i = Math.floor((dx * c - dz * s) / CW + nx / 2), k = Math.floor((dx * s + dz * c) / CW + nz / 2); return i >= 0 && k >= 0 && i < nx && k < nz && this.hp[this.off[b] + i + nx * (k + nz * iy)] ? b : -1; }
   blocked(x, z) { const b = this.at(x, z); if (b < 0 || !this.alive[b]) return false; const B = this.city.buildings, dx = x - B.x[b], dz = z - B.z[b], c = this.cos[b], s = this.sin[b], nx = B.nx[b], nz = B.nz[b]; let i = Math.floor((dx * c - dz * s) / CW + nx / 2), k = Math.floor((dx * s + dz * c) / CW + nz / 2); if (i < 0 || k < 0 || i >= nx || k >= nz) return false; return this.hp[this.off[b] + i + nx * k] > 0; }
+  // Building near (x,z) that can become a forward operating base: standing nearly intact, mid-size, with a street or paved ground at its entrance side. -1 if there is none.
+  convertible(x, z, maxDist = 60) { const B = this.city.buildings, H = this.H, a = this._hb(x - maxDist), b = this._hb(x + maxDist), c = this._hb(z - maxDist), d = this._hb(z + maxDist), st = ++this.stampNo; let best = -1, bs = 1e9;
+    for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) for (let k = j * HB + i, q = H.s[k]; q < H.s[k + 1]; q++) { const w = H.it[q]; if (this.stamp[w] === st) continue; this.stamp[w] = st; const D = this.fobDist(w, x, z); if (D > maxDist || !this.fobOk(w)) continue; const nx = B.nx[w], ny = B.ny[w], nz = B.nz[w], sc = D + Math.max(0, ny - 5) * 5 + (nx * nz < 9 ? 14 : 0) + (FOBBAD.has(B.style[w]) ? 25 : 0); if (sc < bs) { bs = sc; best = w; } } return best; }
+  // metres from a point to the footprint of building b (0 inside)
+  fobDist(b, x, z) { const B = this.city.buildings, c = this.cos[b], s = this.sin[b], dx = x - B.x[b], dz = z - B.z[b]; return Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - B.nx[b] * CW / 2), Math.max(0, Math.abs(dx * s + dz * c) - B.nz[b] * CW / 2)); }
+  fobOk(b) { const B = this.city.buildings, st = B.style[b], nx = B.nx[b], ny = B.ny[b], nz = B.nz[b]; if (nx < 2 || nz < 2 || nx * nz < 6 || nx * nz > 160 || ny > 14 || (st >= STYLE.LM_CAPITOL && st <= STYLE.LM_STATION) || st === STYLE.SILO || st === STYLE.GAS || this.pend[b] || this.alive[b] < this.orig[b] * .85) return false; const m = this.city.mask, c = this.cos[b], s = this.sin[b];
+    for (let d = 5; d <= 26; d += 3.5) for (let t = -1; t <= 1; t++) { const lx = t * nx * CW * .3, lz = nz * CW / 2 + d, ix = ((B.x[b] + lx * c + lz * s + HALF) / m.cell) | 0, iz = ((B.z[b] - lx * s + lz * c + HALF) / m.cell) | 0; if (ix < 0 || iz < 0 || ix >= m.n || iz >= m.n) continue; const k = m.kind[iz * m.n + ix]; if (k === M.ROAD || k === M.PLAZA) return true; } return false; }
   walkHeight(x, z) { return surfaceHeight(this.city, x, z) + this.rub.at(x, z); }
   raycast(x0, y0, z0, x1, y1, z1) {
     const h = this.hit, H = this.H, HS = this.HS, dx = x1 - x0, dy = y1 - y0, dz = z1 - z0; let best = 2; h.b = -1; h.cell = -1; h.seg = -1; const st = ++this.stampNo;

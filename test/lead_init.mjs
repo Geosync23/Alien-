@@ -1,0 +1,5 @@
+// SKY_MAP=metro node test/lead_init.mjs : CPU ms per startup stage of the sim
+import { generateCity } from '../src/city/gen.js'; import { Destruct } from '../src/structures/destruct.js'; import { Combat } from '../src/sim/combat.js'; import { World } from '../src/sim/world.js';
+const cpu = (n, f) => { const c = process.cpuUsage(); const r = f(); const d = process.cpuUsage(c); console.log(n.padEnd(14), ((d.user + d.system) / 1000 | 0) + ' ms cpu'); return r; };
+const city = cpu('generateCity', () => generateCity(7)); let bytes = 0; const top = []; const walk = (o, p) => { for (const k in o) { const v = o[k]; if (ArrayBuffer.isView(v)) { bytes += v.byteLength; top.push([v.byteLength, p + k]); } else if (v && typeof v === 'object') walk(v, p + k + '.'); } }; walk(city, ''); top.sort((a, b) => b[0] - a[0]); console.log('city arrays', (bytes / 1e6).toFixed(1), 'MB:', top.slice(0, 9).map(t => t[1] + ' ' + (t[0] / 1e6).toFixed(1)).join(', '));
+cpu('World rest', () => new World({ seed: 7, units: .65, city })); cpu('World rest (2nd)', () => new World({ seed: 7, units: .65, city })); 

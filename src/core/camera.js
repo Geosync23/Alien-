@@ -5,6 +5,8 @@
 // `g` holds the goals, the visible state eases towards them. `cine` (a function(dt) -> pose) takes the camera over completely; releasing it hands over without a jump.
 import * as THREE from 'three'; import { HALF, METRO } from '../shared/const.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), lerp = (a, b, t) => a + (b - a) * t;
+// critically damped approach with continuous speed (o[v] keeps the speed)
+const glide = (o, x, v, to, T, dt) => { const w = 2 / T, e = w * dt, k = 1 / (1 + e + .48 * e * e + .235 * e * e * e), c = o[x] - to, t = ((o[v] || 0) + w * c) * dt; o[v] = ((o[v] || 0) - w * t) * k; o[x] = to + (c + t) * k; };
 const PMIN = -.35, PMAX = 1.5, LIM = HALF * 1.02;
 export class CameraRig {
   constructor(camera, el) {
@@ -68,8 +70,8 @@ export class CameraRig {
     const fol = this.follow; let chase = false; if (fol) { const f = fol(dt); if (f) { chase = true; const L = this._fl; if (L && Math.hypot(f.x - L.x, f.y - L.y, f.z - L.z) < 90) { this.target.x += f.x - L.x; this.target.y += f.y - L.y; this.target.z += f.z - L.z; } (this._fl ||= {}).x = f.x; this._fl.y = f.y; this._fl.z = f.z; g.x = f.x; g.z = f.z; g.y = f.y; if (f.yaw !== undefined && !(this.time - this.orbitT < 5)) g.yaw += wrap(f.yaw - g.yaw) * Math.min(1, dt * 1.4); } else this.follow = null; } if (!chase) { this._fl = null; g.y = this._rest(); }
     const e = 1 - Math.exp(-dt * (chase ? 6 : this.ptr.size ? 24 : 13)), ey = chase ? e : 1 - Math.exp(-dt * 5); this.target.x += (g.x - this.target.x) * e; this.target.y += (g.y - this.target.y) * ey; this.target.z += (g.z - this.target.z) * e; this.yaw += (g.yaw - this.yaw) * e; this.pitch += (g.pitch - this.pitch) * e; this.dist *= Math.pow(g.dist / this.dist, e);
     const T = this.target, cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), S = this.sky; let d = this.dist; // collision: short arms are pulled in front of walls, long arms are lifted over roofs
-    if (S && d < 220) { const t = S.ray(T.x, T.y + 1, T.z, T.x + sy * cp * d, T.y + sp * d + 1, T.z + cy * cp * d, 1.2), want = d < 120 || chase ? clamp(t - .04, .12, 1) : 1; this.pull += (want - this.pull) * (1 - Math.exp(-dt * (want < this.pull ? 14 : 2.2))); } else this.pull += (1 - this.pull) * Math.min(1, dt * 3); d *= this.pull;
-    const p = c.position.set(T.x + sy * cp * d, T.y + sp * d, T.z + cy * cp * d); const floor = this.heightAt ? Math.max(0, this.heightAt(p.x, p.z)) + 1.7 : -1e9, roof = S ? S.near(p.x, p.z, 4) + 3 : floor; const need = Math.max(0, Math.max(floor, roof) - p.y); this.lift += (need - this.lift) * (1 - Math.exp(-dt * (need > this.lift ? 8 : 2.5))); p.y = Math.max(p.y + this.lift, floor);
+    if (S && d < 220) { const t = S.ray(T.x, T.y + 1, T.z, T.x + sy * cp * d, T.y + sp * d + 1, T.z + cy * cp * d, 1.2), want = d < 120 || chase ? clamp(t - .04, .12, 1) : 1; glide(this, 'pull', '_pv', want, want < this.pull ? clamp(d / 280, .12, .5) : .9, dt); } else glide(this, 'pull', '_pv', 1, .7, dt); this.pull = clamp(this.pull, .1, 1); d *= this.pull;
+    const p = c.position.set(T.x + sy * cp * d, T.y + sp * d, T.z + cy * cp * d); const floor = this.heightAt ? Math.max(0, this.heightAt(p.x, p.z)) + 1.7 : -1e9, roof = S ? S.near(p.x, p.z, 4) + 3 : floor; const need = Math.max(0, Math.max(floor, roof) - p.y); glide(this, 'lift', '_lv', need, need > this.lift ? clamp(need / 160, .2, .55) : .8, dt); if (this.lift < 0) this.lift = this._lv = 0; p.y = Math.max(p.y + this.lift, floor);
     c.lookAt(T); this.fov += (this.fovFor(this.dist) - this.fov) * (1 - Math.exp(-dt * 8)); this.hand += ((chase ? .5 : 0) - this.hand) * Math.min(1, dt * 2); this._finish(dt, d);
   }
   // pose: {x,y,z (lens), lx,ly,lz (look point), fov, roll, hand 0..1, fd focus distance for shadows/LOD}

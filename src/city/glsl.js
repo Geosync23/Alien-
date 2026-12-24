@@ -1,5 +1,5 @@
 // Shared GLSL for everything that touches the ground: height texture, street distance field, surface look.
-import { WORLD, HALF, TERRAIN_N, MASK_N } from '../shared/const.js'; const TN = TERRAIN_N - 1, H = HALF + '.', C16 = WORLD / 16;
+import { WORLD, HALF, TERRAIN_N, MASK_N, METRO } from '../shared/const.js'; import { RURAL_GLSL } from './rural/look.js'; const TN = TERRAIN_N - 1, H = HALF + '.', C16 = WORLD / 16;
 export const HEIGHT_GLSL = `uniform highp sampler2D uH;
 float gH(ivec2 c){ return texelFetch(uH,clamp(c,ivec2(0),ivec2(${TN})),0).r; }
 float groundH(vec2 w){ vec2 f=clamp((w+${H})/8.,0.,${TN - 1}.999); ivec2 i=ivec2(f); f-=vec2(i); float a=gH(i),d=gH(i+ivec2(1,1)); return f.x>f.y? a+(gH(i+ivec2(1,0))-a)*f.x+(d-gH(i+ivec2(1,0)))*f.y : a+(gH(i+ivec2(0,1))-a)*f.y+(d-gH(i+ivec2(0,1)))*f.x; }
@@ -26,8 +26,9 @@ vec4 lookCol(int L, vec2 p, float fw){ float n=fbm2(p*.045), m=noise2(p*.9), f=f
  else if(L==8){ c=gr*(.95+.28*step(.5,fract((p.x*.8+p.y*.6)/12.))); vec2 q=vec2(p.x*.8+p.y*.6,-p.x*.6+p.y*.8); vec2 g=abs(mod(q,vec2(76.,120.))-vec2(38.,60.)); float w=max(ln(g.x-32.,.14,fw)*step(g.y,52.),ln(g.y-52.,.14,fw)*step(g.x,32.)); w=max(w,ln(g.y,.14,fw)*step(g.x,32.)); w=max(w,ln(length(g)-9.,.14,fw)); c=mix(c,vec3(.75),w); }
  else if(L==9){ c=vec3(.085,.082,.082)*(.8+.35*n+.12*m); }
  else c=vec3(.13,.12,.09)*(.7+.5*m); return vec4(c,r); }
+${METRO ? RURAL_GLSL : ''}
 // full surface look at a ground point: rgb albedo, a roughness. fw = pixel footprint in metres
-vec4 surfaceLook(vec2 p, float fw){ St s; street(p,s); bool ctry=s.road-s.pave<1., cob=s.hw<5.1&&s.hw>3.9; vec2 jp=p+(vec2(noise2(p*.31),noise2(p*.31+9.))-.5)*4.5; ivec2 lc=clamp(ivec2((jp+${H})/4.),ivec2(0),ivec2(${MASK_N - 1})); uint lk=uint(texelFetch(uAux,lc,0).b*255.+.5); int L_=int(lk); gCls=L_==0||L_==5?4.:L_==1||L_==3?3.:L_==2||L_==4||L_==8?5.:L_==6?7.:L_==7?6.:L_==9?1.:0.; vec4 c=s.pave<-fw*2.-.2?vec4(.1,.1,.1,.9):lookCol(int(lk),p,fw);
+vec4 surfaceLook(vec2 p, float fw){ St s; street(p,s); bool ctry=s.road-s.pave<1., cob=s.hw<5.1&&s.hw>3.9; vec2 jp=p+(vec2(noise2(p*.31),noise2(p*.31+9.))-.5)*4.5; ivec2 lc=clamp(ivec2((jp+${H})/4.),ivec2(0),ivec2(${MASK_N - 1})); uint lk=uint(texelFetch(uAux,lc,0).b*255.+.5); int L_=int(lk); gCls=L_==0||L_==5?4.:L_==1||L_==3?3.:L_==2||L_==4||L_==8?5.:L_==6?7.:L_==7?6.:L_==9?1.:0.; vec4 c=s.pave<-fw*2.-.2?vec4(.1,.1,.1,.9):${METRO ? 'L_==11?ruralLook(p,fw):' : ''}lookCol(L_,p,fw);
  if(s.path<fw+1.&&s.pk>.5){ vec3 g=s.pk>1.5?vec3(.13,.125,.12)*(.8+.4*noise2(p*.8)):mix(vec3(.3,.28,.25),vec3(.36,.335,.3),noise2(floor(p/2.2)))*(.8+.3*noise2(p*1.1)); c.rgb=mix(c.rgb,g,edge(s.path,fw)); if(s.path<0.) gCls=s.pk>1.5?1.:3.; }
  else if(s.path<fw+1.){ if(s.path<0.) gCls=8.; vec3 g=mix(vec3(.36,.29,.2),vec3(.44,.37,.27),noise2(p*.6))*(.85+.2*noise2(p*9.)); float rim=ln(s.path,.22,fw); c.rgb=mix(c.rgb,g,edge(s.path+(noise2(p*2.)-.5)*.2,fw)); c.rgb=mix(c.rgb,vec3(.2,.18,.15),rim*.7); }
  if(s.pave<fw&&ctry){ float a=edge(s.pave-.5+(noise2(p*.8)-.5)*1.2,fw); if(a>.5) gCls=8.; c.rgb=mix(c.rgb,mix(vec3(.2,.17,.12),vec3(.12,.125,.05),noise2(p*.5))*(.8+.35*noise2(p*3.)),a*.85); }
