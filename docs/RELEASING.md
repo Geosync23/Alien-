@@ -3,15 +3,16 @@
 `npm run build` bundles `src/main.js` with esbuild (worker inlined as a string) into `src/index.html` and writes `dist/index.html`; the frozen cities from `assets/` are copied beside it. `dist/` is not committed.
 
 ## Frozen cities
-`assets/city-metro-7.bin` and `assets/city-mega-7.bin` are gzip files made by `tools/bake.mjs` through `src/shared/pack.js` (JSON skeleton plus typed arrays, delta-coded; terrain rounded to 1/64 m, props to 1/16 m). Only seed 7 is shipped. After any change to a big-map generator:
+`assets/city-metro-7.bin`, `assets/city-capital-7.bin` and `assets/city-mega-7.bin` are gzip files made by `tools/bake.mjs` through `src/shared/pack.js` (JSON skeleton plus typed arrays, delta-coded; terrain rounded to 1/64 m, props to 1/16 m). Only seed 7 is shipped. After any change to a big-map generator:
 ```
 SKY_MAP=mega node tools/bake.mjs 7        # 1 to 2 minutes; writes dist/city-mega-7.bin and verifies the round trip
 cp dist/city-mega-7.bin assets/
 SKY_MAP=mega node src/landmarks/bake.mjs  # stored landmark placement for that exact city
+SKY_MAP=mega node test/a_bases.mjs        # base grounds clear, gate roads connected
 SKY_MAP=mega node test/lead_pick.mjs      # motherships still find targets
 SKY_MAP=mega node test/lead_big.mjs 120   # a battle still works
 ```
-The same with `SKY_MAP=metro`. The city object must stay plain JSON plus typed arrays, and new fields must be optional if old files should keep loading.
+The same with `SKY_MAP=metro` and `SKY_MAP=capital`. The city object must stay plain JSON plus typed arrays, and new fields must be optional if old files should keep loading.
 
 ## Release checklist
 1. `npm run check`; the fast checklist in `docs/TESTING.md`.

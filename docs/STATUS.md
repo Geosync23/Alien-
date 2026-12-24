@@ -12,7 +12,7 @@ Requested by the owner: heavier blast impact on ground troops; a human nuke; mot
 | Aircraft arrivals, flung soldiers, base health, battle outcomes (`sim/air.js`, `ground.js`, `theatre.js`) | Worker in progress |
 | Nuke, impact and mothership damage visuals (`fx`, `units`) | Worker in progress |
 | Menus, defense interface, loading screen, sound (`ui.js`, `core/defend.js`) | Worker in progress |
-| Base-road fix, `keySites`, Capital map, re-bakes (`city`, `landmarks`, `assets`) | Worker in progress; `keySites` done |
+| Base-road fix, `keySites`, landmark damage for the simulation, Capital map, re-bakes (`city`, `landmarks`, `assets`) | Done and validated; `LandmarkFall` still has to be wired into the simulation |
 | `main.js` wiring: `defense`, `beginDefense`, `menu`, `launch`, `pending` handlers | To do |
 | `docs/TESTING.md` | Not written yet |
 
@@ -36,7 +36,7 @@ No real phone or GPU has been available to any build session: frame rate, heat, 
 ## Known issues
 | Issue | Where | Notes |
 |---|---|---|
-| Destroyed landmarks still block units | `landmarks/bases.js` `landmarkBlocks`, `sim/nav.js` | Recipe in `docs/LANDMARKS_AND_BASES.md` |
+| Destroyed landmarks still block units | `sim/world.js`, `sim/nav.js` | `LandmarkFall` in `landmarks/fall.js` is ready and tested, but not yet called by the simulation. Hook in `docs/LANDMARKS_AND_BASES.md`, section 3 |
 | Convoys need 40 s or more | `sim/theatre.js`, `sim/ground.js` | Paratroops about 8 s, helicopters about 17 s, forward base 1.5 s |
 | With no base in reach, transports and convoys start about 900 m out in the open | `sim/theatre.js`, `sim/lift.js` | Visible when zoomed far out |
 | Landmarks do not avoid farms, golf or solar sites; the reservoir is larger than assumed | `landmarks/place.js`, `city/rural` | See `docs/COUNTRYSIDE.md` |
@@ -44,7 +44,7 @@ No real phone or GPU has been available to any build session: frame rate, heat, 
 | Landed parachutes can vanish wrongly on high ground | `units/render.js` | Culled with an approximate height |
 | Mothership size is spread over many constants | `sim/ships.js`, `units/ships.js`, `fx`, `render` | Suggested route in `docs/UNITS_AND_FX.md` |
 | No civilian airport, office parks or rail yards | `city/metro.js` | Asked for, not built |
-| Density on Megacity is flat between 2.25 and 3 km from downtown | `test/a_sprawl.mjs` prints FAIL for this | Accepted; the owner approved the layout |
+| Density on Megacity and Capital is flat around 2.5 km from downtown | `test/a_sprawl.mjs` prints FAIL for this | Accepted; the owner approved the layout |
 | Low street views in a battle can approach the draw and triangle budgets | props, structures, units | See `docs/TESTING.md`, `r2_cost` |
 | Visitors on a public link do not receive the `.bin` city files | artifact host | Their device generates the city: slow. Share the original instead, or host elsewhere |
 | 8 to 29 mask squares can differ between sim and page after bridges fall | crater order | Affects camera height and tap picking only |

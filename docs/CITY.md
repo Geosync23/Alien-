@@ -305,7 +305,7 @@ Always set `SKY_MAP`. Screenshots go to `shots/`.
 | `SKY_MAP=mega node test/a_steep.mjs 7` | lists steep streets: mega 1 (grade .29), metro 2 (.23), capital 0 |
 | `SKY_MAP=mega node test/a_sprawl.mjs 7` | "PASS one body" |
 | `SKY_MAP=mega node test/a_bases.mjs [file.bin]` | "PASS": every base clear, gate road "yes", 0 blocked spawn points |
-| `node test/a_views.mjs mega x "air:-2550,-5620,700,.4,.6"` | fixed cameras in the real game; per view name:x,z,distance,yaw,pitch |
+| `node test/a_views.mjs mega x "air:-2550,-5620,700,.4,.6"` | fixed cameras in the real game, all landmarks built first; per view name:x,z,distance,yaw,pitch |
 | `SKY_MAP=mega node test/a_pack.mjs 7` | writes `shots/a_mega.bin` for the preview page |
 | `node test/a_shot.mjs test/a_city.js shots/x --at 1,2 --timeout 280 --size 960x540 --q 'map=mega&bin=1&b=1&lazy=1&fr=14&v=1500,0,0,0.785,.6;60,200,200,0.6,.25'` | city preview; `v` = distance, x, z, yaw, pitch per shot; `b=1` adds buildings and landmarks |
 | `node test/a_shot.mjs src/main.js shots/y --hook 1 --live 1 --at 1,16 --timeout 180 --q 'test=1&map=mega&usebin=1&seed=7&dt=.2&cmd=orbital,artillery,orbital,bombers,artillery,orbital'` | `cratered` above 0, `stale` 0, `glerr` 0 |

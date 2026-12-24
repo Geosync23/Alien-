@@ -66,7 +66,7 @@ export class Shells { constructor(scene, uni, n) { const A = 40, H = 10, P = [],
   add(x, y, z, t0, r, life, k, white = 0) { const o = this.ring.next(t0 + life), A = this.ring.arr; A[o] = x; A[o + 1] = y; A[o + 2] = z; A[o + 3] = t0; A[o + 4] = r; A[o + 5] = life; A[o + 6] = k; A[o + 7] = white; } }
 export class NukeFX {
   constructor(fx) { this.fx = fx; this.vol = new Volume(fx.ctx, fx.uni, 2); this.L = []; this.exp = 1; }
-  event(x, y, z, a, b, c, t) { const an = R() * TAU; this.L.push({ x, y, z, S: Math.max(120, a || 500), dur: b || 7, t0: t + (c || 0), tw: t, dx: Math.sin(an) * .62, dz: Math.cos(an) * .62, fired: false, wx: 0, wz: 0, hit: false }); if (this.L.length > 4) this.L.shift(); }
+  event(x, y, z, a, b, c, t) { const an = R() * TAU; this.L.push({ x, y, z, S: Math.max(110, (a || 500) * .74) /* size of the cloud; the wave uses the full radius */, dur: b || 7, t0: t + (c || 0), tw: t, dx: Math.sin(an) * .62, dz: Math.cos(an) * .62, fired: false, wx: 0, wz: 0, hit: false }); if (this.L.length > 4) this.L.shift(); }
   // the nuke that goes off around x,z about now (its BLASTWAVE and EXPLOSION get a different look)
   at(x, z, t) { for (const n of this.L) if (Math.abs(n.t0 - t) < 1.2 && Math.hypot(n.x - x, n.z - z) < 80) return n; return null; }
   _pos(n, t, o) { const k = Math.max(0, n.t0 - t) * 1450; o[0] = n.x + n.dx * k; o[1] = n.y + k; o[2] = n.z + n.dz * k; return o; }
