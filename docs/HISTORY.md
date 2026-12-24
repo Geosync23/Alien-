@@ -46,6 +46,7 @@ Newest first. Add an entry for every release and every notable decision, includi
 | What | Commit |
 |---|---|
 | Release 1, the "original" page | `1ee255e` |
+| Release 4 | `1c9528b` |
 | Release 3 | `b986168` |
 | Release 2 | `72f06c9` |
 | Metro city final and frozen | `714699b` |
