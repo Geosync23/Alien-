@@ -1,0 +1,2 @@
+// First 75 s of auto mode: how fast do the armies build up?
+import { World } from '../src/sim/world.js'; const w = new World({ seed: 7, units: .65 }); w.command({ cmd: 'auto', on: true }); for (let i = 1; i <= 1500; i++) { w.step(); if (i % 150 === 0) { const s = w.stats; console.log((i / 20) + 's', 'hum', s.humans, 'al', s.aliens, 'air', s.air, 'ground', s.ground, 'city', (100 - s.deadFrac * 100).toFixed(0) + '%', 'ms', s.ms.toFixed(1)); } }

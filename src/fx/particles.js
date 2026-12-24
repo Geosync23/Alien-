@@ -14,7 +14,7 @@ const EMIT = `void emitQuad(vec3 c,float size,float rot,int ty,float u,float sd,
  else if(ty==${PT.RING}){ w=c+vec3(q.x,0.,q.y)*size; w.y+=.6; }
  else { float cs=cos(rot),sn=sin(rot); vec3 X2=X*cs+Y*sn,Y2=Y*cs-X*sn; if(ty==${PT.FLAME}){ X2=normalize(cross(vec3(0,1,0),tc)+vec3(1e-4)); Y2=vec3(0,1,0); w=c+X2*q.x*size*.62+Y2*(q.y+.8)*size; } else w=c+(X2*q.x+Y2*q.y)*size; vSun=vec3(dot(uSunDir,X2),dot(uSunDir,Y2),dot(uSunDir,Z)); vUpQ=vec3(X2.y,Y2.y,Z.y);
   // too close or filling the screen: fade out instead of flooding fill-rate
-  if(ty!=${PT.GLOW}){ float cov=size/(D*uPx*uResY); A*=smoothstep(1.5,.55,cov)*smoothstep(.15,1.1,D/size-.25); } }
+  { float cov=size/(D*uPx*uResY); if(ty==${PT.GLOW}) A=mix(.12,1.,smoothstep(1.6,.35,cov)); else A*=smoothstep(1.5,.55,cov)*smoothstep(.15,1.1,D/size-.25); } }
  if(A*col.a<=.002&&ty!=${PT.GLOW}){ gl_Position=vec4(2.,2.,2.,1.); return; }
  vA=vec4(sd,u,heat,float(ty)); vB=vec4(rot,size,A,D); vCol=col; vW=w; vGY=gy; if(ty==${PT.PUFF}||ty==${PT.RING}||ty==${PT.PLASMA}) lightAt(c,size*.5,vSunC,vAmb); else { vSunC=vec3(0.); vAmb=vec3(0.); }
  vec3 wz=w+normalize(tc)*min(size*(ty==${PT.PUFF}||ty==${PT.PLASMA}?.45:.8),D*.4); vec4 a=projectionMatrix*viewMatrix*vec4(w,1.), b=projectionMatrix*viewMatrix*vec4(wz,1.); gl_Position=vec4(a.xy,b.z/b.w*a.w,a.w); }`;
@@ -25,7 +25,7 @@ void main(){ int ty=int(vA.w+.5); float sd=vA.x,u=vA.y,heat=vA.z; float r2=dot(v
   vec3 n=vec3(t.rg*2.-1.,0.); n.xy+=(nz.rg-.45)*.5; n.z=sqrt(max(.05,1.-dot(n.xy,n.xy))); n=normalize(n); float oc=.45+.75*t.b; float df=clamp(dot(n,vSun)*.62+.38,0.,1.); float thin=1.-dn; vec3 L=vSunC*(df*oc+thin*.35*max(0.,-vSun.z))*.62+vAmb*(.62+.38*dot(n,vUpQ))*oc; vec3 c=vCol.rgb*L;
   if(heat>0.){ float T=heat*exp(-u*vCool)*(1.5-1.25*t.b+1.1*(nz.r-.42)); T*=.72+.5*dn; T=clamp((T-.13)*1.12,0.,1.5); c=mix(c,vec3(0.),min(1.,T*1.4))+(ty==${PT.PLASMA}?plasmaRamp(T):fireRamp(T))*mix(.24,.9,smoothstep(1.2,11.,vB.w/vB.y)); }
   o=vec4(mix(c,fogColor(vW),fg)*a,a); }
- else if(ty==${PT.GLOW}){ float r=sqrt(r2); if(r>1.) discard; float g=pow(1.-r,2.6)+.6*exp(-r2*46.); o=vec4(vCol.rgb*g*vCol.a*(1.-u)*(1.-u)*(1.-fg),0.); }
+ else if(ty==${PT.GLOW}){ float r=sqrt(r2); if(r>1.) discard; float g=pow(1.-r,2.6)+.6*exp(-r2*46.); o=vec4(vCol.rgb*g*vCol.a*vB.z*(1.-u)*(1.-u)*(1.-fg),0.); }
  else if(ty==${PT.SPARK}){ float g=(1.-vQ.x*vQ.x)*smoothstep(-1.,.7,vQ.y)*smoothstep(1.,.75,vQ.y); o=vec4(vCol.rgb*g*vCol.a*pow(1.-u,1.4)*(1.-fg),0.); }
  else if(ty==${PT.RING}){ float r=sqrt(r2); if(r>1.) discard; float an=atan(vQ.y,vQ.x); float nz=texture(uNoise,vec2(an*.9549,r*.6-u*.3+sd)).r; float b=smoothstep(.7,.97,r+(nz-.45)*.5)*smoothstep(1.,.86,r+(nz-.5)*.2); float a=b*vCol.a*(1.-u)*(1.-u); vec3 c=vCol.rgb*(vSunC*.35+vAmb)+vec3(3.,1.4,.5)*heat*pow(1.-u,4.); o=vec4(mix(c,fogColor(vW),fg)*a,a*(1.-heat*.5)); }
  else { // flame tongue: licking, eroded from the top
