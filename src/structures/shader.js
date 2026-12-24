@@ -23,19 +23,24 @@ export const vertex = `
  float cr=cos(B0.w), sr=sin(B0.w); wp=vec3(B0.x+l.x*cr+l.z*sr,B0.y+l.y,B0.z-l.x*sr+l.z*cr); wn=vec3(ln.x*cr+ln.z*sr,ln.y,-ln.x*sr+ln.z*cr);`;
 // distant buildings: caster boxes (cM, cP) with the building id, ridge height and windowless sides in cB. Feeds the same surface code
 export const farAttributes = `in vec4 cM; in vec4 cP; in vec3 cB;`;
+// far view, metres: roofs flatten into one shaded quad over FLAT, every second small house fades out (its partner grows a little) over THIN
+export const FLAT = [1500, 2100], THIN = [4000, 4900];
 export const farPars = `uniform highp sampler2D uBld;`;
+// only the two walls that face the camera are drawn (the mesh holds one of each pair, turned here by half a turn), plus either the two roof halves and a gable, or one quad whose fold is restored per pixel
 export const farVertex = `
- int b=int(max(cB.x,0.)+.5); if(cB.x<0.||cP.w<=0.) kill=true; ivec2 sc=ivec2((b&127)*8,b>>7); vec4 B0=texelFetch(uBld,sc,0); int sty=int(texelFetch(uBld,sc+ivec2(2,0),0).w);
- float ph=p.y>1.5?cP.w+cB.y:cP.w*p.y; wp=vec3(cP.x+cM.x*p.x+cM.z*p.z,cP.y+ph,cP.z+cM.y*p.x+cM.w*p.z); bool roof=n.y>.5; vec3 ln=n; if(roof) ln=cB.y>0.?normalize(vec3(0.,length(cM.zw),n.z*cB.y)):vec3(0.,1.,0.);
+ int b=int(max(cB.x,0.)+.5), tag=int(cB.z+.5), bl=tag&3; if(cB.x<0.||cP.w<=0.) kill=true; ivec2 sc=ivec2((b&127)*8,b>>7); vec4 B0=texelFetch(uBld,sc,0); int sty=int(texelFetch(uBld,sc+ivec2(2,0),0).w);
+ vec2 eye=uCam.xz-cP.xz; float far=distance(uCam,cP.xyz), fl=smoothstep(${FLAT[0]}.,${FLAT[1]}.,far); if(n.y<.5){ float s=dot(eye,abs(n.x)>.5?cM.xy:cM.zw)<0.?-1.:1.; p.xz*=s; n.xz*=s; }
+ float ph=p.y>1.5?cP.w+cB.y*mix(1.,.45,fl):p.y>.5?cP.w+cB.y*.45*fl:cP.w*p.y; wp=vec3(cP.x+cM.x*p.x+cM.z*p.z,cP.y+ph,cP.z+cM.y*p.x+cM.w*p.z); bool roof=n.y>.5; vec2 fold=normalize(vec2(length(cM.zw),cB.y)); bool quad=roof&&abs(n.z)<.5&&cB.y>0.; vec3 ln=n; if(roof) ln=cB.y>0.?vec3(0.,fold.x,(quad?p.z:n.z)*fold.y):vec3(0.,1.,0.);
  vec3 hx=vec3(cM.x,0.,cM.y)/max(length(cM.xy),.01), hz=vec3(cM.z,0.,cM.w)/max(length(cM.zw),.01); wn=hx*ln.x+vec3(0.,ln.y,0.)+hz*ln.z; float cr=cos(B0.w), sr=sin(B0.w); vec3 d=wp-B0.xyz; vL=vec3(d.x*cr-d.z*sr,d.y,d.x*sr+d.z*cr); vLN=vec3(wn.x*cr-wn.z*sr,wn.y,wn.x*sr+wn.z*cr);
- vB=b; vK=roof?(cB.y>0.?(sty==8?3:4):1):0; vA=vec3(sty==8&&roof?.78:!roof&&(cB.z>2.5||(cB.z>.5&&abs(vLN.x)>.7))?.004:0.,0.,0.); vCh=0.; vHot=vec2(0.);`;
+ if(tag>3){ float th=smoothstep(${THIN[0]}.,${THIN[1]}.,distance(uCam,B0.xyz)); if(tag<8){ wp=B0.xyz+d*(1.-th); if(th>=1.) kill=true; } else wp.xz=B0.xz+d.xz*(1.+.3*th); }
+ vB=b; vK=roof?(cB.y>0.?(sty==8?3:4):1):0; vA=vec3(sty==8&&roof?.78:!roof&&(bl==3||(bl==1&&abs(vLN.x)>.7))?.004:0.,0.,0.); if(quad){ vK|=64; vA.z=fold.y; } vCh=0.; vHot=vec2(0.);`;
 export const fragmentPars = `uniform float uClk; uniform highp sampler2D uBld;
 float puls(float x,float a,float b,float w){ float k=b-a; vec2 e=vec2(x-w*.5,x+w*.5); vec2 i=floor(e)*k+clamp(fract(e)-a,0.,k); return clamp((i.y-i.x)/w,0.,1.); }
 float lin(float x,float w,float px){ float d=abs(fract(x+.5)-.5); return 1.-smoothstep(w,w+px,d); }
 vec3 skyR(vec3 R, float ao){ float az=atan(R.x,R.z)*9.; float i=floor(az); float hh=mix(hash11(i+3.),hash11(i+4.),step(.5,fract(az)))*.34+.03; float s=max(dot(R,uSunDir),0.); vec3 sk=mix(mix(uFogColor,uFogSun,pow(s,4.)*.8),uSkyColor*vec3(.6,.75,1.),clamp(R.y*1.8,0.,1.)); float cl=smoothstep(.45,.75,noise2(R.xz/(abs(R.y)+.25)*2.2)); sk+=uFogSun*(.22*cl*(1.-R.y)+1.6*pow(s,60.)); vec3 bd=mix(uGroundColor*.55,uFogSun*.22,max(0.,-dot(R.xz,uSunDir.xz))); float below=smoothstep(hh+.02,hh-.02,R.y); return mix(sk,bd,below)*mix(.75,1.,ao); }
 vec3 warmLamp(float h){ return h<.55?vec3(1.,.62,.28):h<.85?vec3(1.,.8,.55):vec3(.65,.82,1.); }`;
 export const surface = `{
- bool fall=vK>=128; int kd=vK&127; ivec2 sc=ivec2((vB&127)*8,vB>>7); vec4 P1=texelFetch(uBld,sc+ivec2(1,0),0),P2=texelFetch(uBld,sc+ivec2(2,0),0),P5=texelFetch(uBld,sc+ivec2(5,0),0); vec3 ln=normalize(vLN); float dp=max(length(dFdx(vL)),length(dFdy(vL)))+1e-4; float dist=length(uCam-wpos); float bs=fract(P2.w); int sty=int(P2.w);
+ bool fall=vK>=128; int kd=vK&63; ivec2 sc=ivec2((vB&127)*8,vB>>7); vec4 P1=texelFetch(uBld,sc+ivec2(1,0),0),P2=texelFetch(uBld,sc+ivec2(2,0),0),P5=texelFetch(uBld,sc+ivec2(5,0),0); vec3 ln=normalize(vLN); if((vK&64)!=0){ ln=normalize(vec3(vLN.xz*vA.z/max(length(vLN.xz),1e-5),vLN.y).xzy); s.normal=normalize(vec3(vWN.xz*vA.z/max(length(vWN.xz),1e-5),vWN.y).xzy); } float dp=max(length(dFdx(vL)),length(dFdy(vL)))+1e-4; float dist=length(uCam-wpos); float bs=fract(P2.w); int sty=int(P2.w);
  vec2 tg=vec2(ln.z,-ln.x); float tl=length(tg); tg=tl>.01?tg/tl:vec2(1.,0.); float U=dot(vL.xz,tg)+abs(tg.x)*P1.x+abs(tg.y)*P1.y, y=vL.y; vec3 wall=P2.rgb, trim=P5.rgb; float ch=kd==23||kd==26?0.:vCh; float gn=noise2(vec2(U*.9,y*.055)+bs*50.); float bn=fbm2(vec2(U,y)*.12+bs*31.);
  float cany=mix(.42,1.,smoothstep(0.,1.,(y+4.)/(P1.w+4.))); s.ao=cany; s.rough=.85; vec2 fw=vec2(dp);
  int DL=TX_CONCRETE; vec2 DM=detailMap(vL,ln), DU=DM/3.; float DK=0.;
