@@ -153,3 +153,6 @@ export const SPEC = {
   [K.A_TROOP]: { f: atroop, size: 2.35, cls: 2, far: 2, tint: [.035, .06, .075], glow: [.3, 1.6, 1.4], j: [1.28, .72, 0, .16] }, [K.A_WALKER]: { f: walker, size: 16, cls: 4, far: -1, tint: [.05, .06, .08], j: [10.4, 0, 0, 0] }, [K.A_HOVER]: { f: hover, size: 11, cls: 3, far: 1, tint: [.05, .07, .08], glow: [.3, 2, 1.7], j: [0, -.4, 0, 1] },
   [K.H_TROOP]: { f: trooper, size: 1.8, cls: 2, far: 2, tint: [.13, .135, .09], j: [.95, .5, 0, .01] }, [K.H_TANK]: { f: tank, size: 8, cls: 3, far: 1, tint: [.34, .29, .19], j: [0, 0, 0, 0] }, [K.H_APC]: { f: apc, size: 7, cls: 3, far: 1, tint: [.15, .17, .11], j: [0, -.2, 0, 0] }, [K.H_AA]: { f: sam, size: 9.5, cls: 3, far: 1, tint: [.2, .21, .135], j: [0, -2.2, 0, 0] },
   [K.CIV_PED]: { f: civ, size: 1.75, cls: 2, far: 2, tint: [.4, .38, .36], j: [.93, .5, 0, .01] }, [K.CIV_CAR]: { f: cars, size: 4.8, cls: 5, far: 1, tint: [.4, .4, .4], j: [0, 0, 0, 0] } };
+
+// TEMPORARY stand-ins until the real transport models land (worker D)
+SPEC[K.H_TRANSPORT] = SPEC[K.H_HELI]; SPEC[K.H_CARGO] = SPEC[K.A_DROPSHIP]; SPEC[K.H_TRUCK] = SPEC[K.H_APC]; SPEC[K.A_POD] = SPEC[K.H_APC];

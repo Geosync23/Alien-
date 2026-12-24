@@ -74,3 +74,35 @@ Pure sim code: test with plain node scripts and measure ms. Prefix your test pag
 - `city.spots` [{kind:'plaza'|'park'|'dock'|'pier'|'waterfront', x,z,y, r = clear radius, rot?, reserved}]: open sites for landmarks. `reserved:true` ones (1 pier, 3 docks r 50-80, ~5 plazas) are kept free of props and buildings. `city.fleetZone {x,z,w,h}` open water in the bay (480x560, bed down to -26), kept clear of boats.
 - `city.bridges` [{type 0 stone/1 arch/2 suspension, hw, len, pts:[x,y,z...] deck centreline, segs:[ids], name}]; `city.transit` {rail:[{segs,names,at}], highway:{pts,segs}}; `city.quays` [Float32Array x,z, inland normal nx,nz, top y ...]; `city.paths` stride 6 [x0,z0,x1,z1,half width,kind: 0 park path, 1 concrete walk/drive, 2 asphalt drive]; `city.look` ground look raster (LOOK in city/props.js).
 - `CityRenderer.props`: `explode(x,y,z,r)`, `crush(x,z,r)`; `CityRenderer.ground.u.uH` = live terrain height texture (RG32F 513²: height, crater delta) with HEIGHT_GLSL (`groundH(xz)`) in city/glsl.js.
+
+# ROUND 2: METRO MAP, GROUND WAR, BATTLE TRACKING (binding; overrides anything above that conflicts)
+User feedback on v1 (tested on a real phone: "phenomenal", runs very well, some stutter in heavy moments / imperfect frame pacing):
+the city footprint is a hard square with streets poking out; the mothership nearly eclipses it. Wanted: ~5x larger sprawling city that tapers naturally into suburbs, then rural land; not a grid;
+optimisation; ground troops must arrive believably (transports, paratroopers, bases, forward bases) and the player must be able to FIND and FOLLOW ground battles. The mothership stays exactly the size it is.
+
+## Two maps, one codebase
+`MAP`/`METRO` in const.js are fixed at startup. classic = v1 exactly as shipped (4096 m, same generator output: seed 7 must stay byte-identical); metro = 9216 m (5x area).
+Use WORLD, HALF, TERRAIN_N, MASK_N (2304 in metro: NOT a power of two, so no &1023, >>10, *1024). Every hard-coded 512/513/1024/1023/2048/4096/1700/1650/2040 that means "map" must go. Everyone sweeps their own files FIRST and keeps classic working.
+Test both: `--q "map=metro"`, `SKY_MAP=metro node ...`. index.html/main.js pick the map from the saved choice.
+Metro memory/time budgets (med phone): sim worker <= 260 MB total, main thread typed arrays <= 160 MB, GPU <= 300 MB, generation <= 6 s on a laptop core (<= 12 s phone), draws <= 260, triangles <= 1.8M med / 3M high incl. shadows.
+Prefer sparse/coarser rasters over full 4 m Float32 where possible. City arrays are cloned worker->main once.
+
+## Metro city (A layout, I rural, B buildings, H landmarks/bases)
+Radius profile from downtown (near 0,0; not a circle: lobes along highways, river and coast): dense core like classic to ~1.5 km, inner city to ~2.5 km, suburbs to ~3.7 km thinning and breaking into separate neighbourhoods and satellite towns, then farmland, forest, hills to the map edge and hazy beyond. A second and a third skyline cluster (e.g. a business district across the river, a harbour town), so there are several places worth attacking. 20-28k buildings.
+- `city.bldFar`: none needed; `buildings` same SoA. New STYLE ids (B adds in const.js, additive): FARMHOUSE, BARN, SCHOOL, CHURCH, MALL, HOSPITAL, STRIPMALL, SILO... ; A and I place them.
+- `src/city/rural/*` (I): pure `ruralPlan(city, rng)` called by A's metro generator after roads/terrain, before props, plus its renderer pieces called from CityRenderer; field parcels, crops, hedgerows, woods, farmsteads, country lanes, villages, quarry, wind farm, solar farm, vineyards, marsh, reservoir + dam, etc.
+- `city.baseSites` [{x,z,yaw,w,d,kind:'army'|'airfield'}] (A): flat reserved sites at the urban fringe, connected by road, >= 1 army (~420x320 m) and 1 airfield (~900x260 m).
+- `src/landmarks/bases.js` (H), pure: `militaryBases(city)` -> [{kind:'army'|'airfield', name,x,z,y,yaw,r, gate:{x,z}, pads:[{x,z,yaw}], muster:[{x,z}], runway:{x0,z0,x1,z1}|null}] for BOTH maps (classic: from its existing field base and airfield landmarks). Works in worker and main.
+
+## Ground war (C)
+New kinds H_TRANSPORT, H_CARGO, H_TRUCK, A_POD (appended to K), flags FL.PARA, FL.OPEN. Nothing pops into existence within view of the front except during setup.
+Commands (all through sim.command): `troops|armor|aa|helis` accept optional x,z = where wanted (default: hottest battle, or the nearest threatened objective). Delivery is chosen by the sim, mixed for spectacle and speed: transport-helicopter air assaults (fast-rope/landing), paradrops (streams of canopies from low cargo aircraft), truck+APC convoys with armour by road from the nearest base/FOB, squads streaming out of an FOB. First boots on the ground at the destination <= ~20 s after the click, the bulk by ~40 s; conceits such as oversized loads are fine.
+`{cmd:'fob',x,z}` turn the nearest suitable standing building (<= 60 m) into a forward operating base: reinforcement source, slow ammo/health aura, garrison firing from it, alien priority target, lost when the building falls. `{cmd:'pods',x?,z?}` alien drop pods: salvo of pods slamming into streets, petals open, troops pour out. alienGround: dropships + pods + walkers dropped.
+`{cmd:'setup',on}` pre-invasion planning; `{cmd:'place',what:'infantry'|'armor'|'aa'|'mech'|'artillery',x,z,yaw?}` instantly places a formed-up battalion that digs in and holds that area (setup only; dug-in units defend, then join nearby fights); `{cmd:'clearPlace'}`.
+`combat.ops()` -> plain object sent to the page 4x/s as `snap.ops` / `sim.ops`:
+`{ setup:bool, battles:[{id,name,x,z,r,humans,aliens,heat(0..1),age,trend(-1 aliens winning..1)}] (stable ids, <=8, hottest first), deploys:[{id,team,what,method:'convoy'|'airlift'|'paradrop'|'pods'|'dropship'|'fob'|'placed',x,z (centre now),tx,tz (destination),n,state:'inbound'|'landing'|'moving'|'fighting'|'done',eta}] (<=24, newest first), bases:[{id,kind:'army'|'airfield'|'fob',name,x,z,r,b(-1 or building),hp(0..1)}] }`.
+## Battle tracking (G)
+Uses sim.ops: on-screen battle/deployment/FOB markers with edge arrows, tactical map (tap to jump), next/previous battle, "follow" for a battle or a deployment from its transport to its fight, automatic offer to follow after each ground command, setup-phase planning interface, map choice (Metro/Classic) on the opening screen and in settings.
+## Owners this round
+A city/* except rural; I city/rural/*; B structures/*; H landmarks/*; C sim/{combat,air,ground,civ,nav,units,heavies,...}.js; D units/*, fx/*; E render/*, core/engine.js, sim/host.js, heavy/* (perf + metro sweep only); G core/{camera,cinema,skyline}.js, ui.js, index.html, audio/*, new core/track.js; Lead shared/*, sim/{world,worker,ships,director}.js, main.js.
+Machine: 4 shared cores, 8 agents. One browser at a time each, about a minute per command, small screenshots, unique file names. No git commits or git checkout/stash/reset. Kill only your own processes.

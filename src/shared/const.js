@@ -1,17 +1,24 @@
 // ===== SHARED CONTRACT. Pure data, no THREE, no DOM. Used by the sim worker and the renderer. =====
 // Units are metres / seconds. Y up. yaw: forward = (sin(yaw), 0, cos(yaw)); models face +Z; same as THREE rotation.y = yaw.
-export const WORLD = 4096, HALF = 2048;
+// MAP is fixed for the life of the page/worker/process, so everything below stays a plain constant (safe to bake into GLSL and typed-array sizes).
+// Page: ?map=metro or globalThis.__skyMap (set by index.html). Worker: host.js prefixes the script. Node: SKY_MAP=metro node test/x.mjs
+export const MAP = (() => { const g = globalThis; let m = g.__skyMap; if (!m && g.location?.search) m = new URLSearchParams(g.location.search).get('map'); if (!m && typeof process !== 'undefined') m = process.env?.SKY_MAP; return m === 'metro' ? 'metro' : 'classic'; })();
+export const METRO = MAP === 'metro';
+export const WORLD = METRO ? 9216 : 4096, HALF = WORLD / 2;
+export const TERRAIN_CELL = 8, TERRAIN_N = WORLD / TERRAIN_CELL + 1;   // 513 | 1153
+export const MASK_CELL = 4, MASK_N = WORLD / MASK_CELL;               // 1024 | 2304 (NOT a power of two: never use &1023 or >>10, use % and /)
 export const TICK_HZ = 20, TICK = 1 / TICK_HZ;       // fixed sim tick; renderer interpolates between the last two snapshots
 export const CW = 7, CH = 7;                          // building cell: 7m x 7m footprint, 7m tall (two 3.5m floors)
 
 // ---------- unit kinds; each kind owns a contiguous, stable slot range in the snapshot ----------
 export const K = { A_FIGHTER:0, A_GUNSHIP:1, A_DROPSHIP:2, H_JET:3, H_HELI:4, MISSILE:5, A_TROOP:6, A_WALKER:7, A_HOVER:8,
-  H_TROOP:9, H_TANK:10, H_APC:11, H_AA:12, CIV_PED:13, CIV_CAR:14 };
-export const KIND_COUNT = 15;
-export const KIND_NAME = ['A_FIGHTER','A_GUNSHIP','A_DROPSHIP','H_JET','H_HELI','MISSILE','A_TROOP','A_WALKER','A_HOVER','H_TROOP','H_TANK','H_APC','H_AA','CIV_PED','CIV_CAR'];
-export const CAP =       [4000, 160, 60, 3200, 240, 1600, 6000, 160, 360, 8000, 560, 320, 160, 4000, 1600]; // full-quality capacities
-export const TEAM =      [1,1,1, 0,0,-1, 1,1,1, 0,0,0,0, 2,2]; // 0 human military, 1 alien, 2 civilian, -1 per-unit
-export const IS_AIR =    [1,1,1,1,1,1,0,0,0,0,0,0,0,0,0];
+  H_TROOP:9, H_TANK:10, H_APC:11, H_AA:12, CIV_PED:13, CIV_CAR:14,
+  H_TRANSPORT:15 /* big troop helicopter, heli layout */, H_CARGO:16 /* paradrop aircraft, air layout */, H_TRUCK:17 /* troop truck, ground layout */, A_POD:18 /* alien drop pod: ground layout, y falls from the sky, FL.OPEN once open */ };
+export const KIND_COUNT = 19;
+export const KIND_NAME = ['A_FIGHTER','A_GUNSHIP','A_DROPSHIP','H_JET','H_HELI','MISSILE','A_TROOP','A_WALKER','A_HOVER','H_TROOP','H_TANK','H_APC','H_AA','CIV_PED','CIV_CAR','H_TRANSPORT','H_CARGO','H_TRUCK','A_POD'];
+export const CAP =       [4000, 160, 60, 3200, 240, 1600, 6000, 160, 360, 8000, 560, 320, 160, 4000, 1600, 90, 30, 200, 400]; // full-quality capacities
+export const TEAM =      [1,1,1, 0,0,-1, 1,1,1, 0,0,0,0, 2,2, 0,0,0,1]; // 0 human military, 1 alien, 2 civilian, -1 per-unit
+export const IS_AIR =    [1,1,1,1,1,1,0,0,0,0,0,0,0,0,0, 1,1,0,0];
 // capacities scale with quality: caps = scaledCaps(q). Slot ranges come from slotRanges(caps).
 export function scaledCaps(q) { return CAP.map(c => Math.max(8, Math.round(c * q))); }
 export function slotRanges(caps) { const off = new Int32Array(KIND_COUNT + 1); for (let i = 0; i < KIND_COUNT; i++) off[i + 1] = off[i] + caps[i]; return off; }
@@ -23,7 +30,8 @@ export const STRIDE = 8;
 // ground:[x,y,z, aimYaw,    yaw, speed, aimPitch, flags] (aimYaw is world-space turret/gun yaw)
 // missile: air layout; FL.TEAM_ALIEN says whose it is
 export const FL = { ALIVE:1, NEW:2 /* just spawned/teleported: do not interpolate from previous */, FIRING:4, BURNING:8 /* damaged, trails smoke */,
-  DYING:16 /* air: tumbling to a crash; ground: fallen corpse / wreck */, TEAM_ALIEN:32, AFTERBURN:64, PANIC:128, HERO:256 };
+  DYING:16 /* air: tumbling to a crash; ground: fallen corpse / wreck */, TEAM_ALIEN:32, AFTERBURN:64, PANIC:128, HERO:256,
+  PARA:512 /* H_TROOP under a parachute canopy: y is above ground, drifting down */, OPEN:1024 /* ramp/doors/pod petals open, unloading */ };
 
 // ---------- motherships, Float32, SHIP_STRIDE each, MAX_SHIPS ----------
 export const MAX_SHIPS = 3, SHIP_STRIDE = 16, SHIP_R = 520; // hull radius
