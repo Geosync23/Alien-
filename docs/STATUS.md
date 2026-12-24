@@ -13,10 +13,9 @@ Both are private Claude artifacts of the owner's account. From another account t
 
 ## Waiting on the owner
 1. Frame-rate line from Settings during a large battle on their phone (what the values mean: `docs/RENDERING.md`).
-2. Does Megacity load on the phone, or did it step down to Metro?
+2. Does Megacity load on the phone, or did it step down to Capital or Metro?
 3. First impressions of the sound: nobody has ever listened to it.
 4. Whether the mothership should be resized for the bigger maps. They said: not now.
-
 5. Is Defense mode fun and fair for a human? It was balanced only with scripted players (`docs/TESTING.md`, balance table).
 
 ## Never verified
@@ -25,7 +24,6 @@ No real phone or GPU has been available to any build session: frame rate, heat, 
 ## Known issues
 | Issue | Where | Notes |
 |---|---|---|
-| Destroyed landmarks still block units | `sim/world.js`, `sim/nav.js` | `LandmarkFall` in `landmarks/fall.js` is ready and tested, but not yet called by the simulation. Hook in `docs/LANDMARKS_AND_BASES.md`, section 3 |
 | Convoys need 40 s or more | `sim/theatre.js`, `sim/ground.js` | Paratroops about 8 s, helicopters about 17 s, forward base 1.5 s |
 | With no base in reach, transports and convoys start about 900 m out in the open | `sim/theatre.js`, `sim/lift.js` | Visible when zoomed far out |
 | Landmarks do not avoid farms, golf or solar sites; the reservoir is larger than assumed | `landmarks/place.js`, `city/rural` | See `docs/COUNTRYSIDE.md` |
