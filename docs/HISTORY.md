@@ -1,6 +1,12 @@
 # History and decisions
 Newest first. Add an entry for every release and every notable decision, including what was tried and dropped.
 
+## Release 4 (24 December 2026)
+**Asked for:** a settings menu reachable from the main menu and the game, a wider range of graphics presets with a couple of lower ones, and an optimisation pass by separate workers with a reviewer, without losing effects or density.
+**Built:** settings screen, presets `min` and `vlow`, army size as its own setting, adaptive half-size smoke, cheaper far shading, faster governor, view-culled buildings and props, a rehearsal battle in the worker while loading.
+**Lessons:** measure before guessing: smoke was expected to be the top cost and came fourth, behind shading of far surfaces and a sea bed drawn under opaque water. Most simulation spikes were the browser recompiling code, not slow algorithms. Presets must never set unit counts again. The review compared 64 pictures per side and checked unit hashes.
+**Numbers and the change log:** `docs/OPTIMIZATION.md`.
+
 ## Release 3 (24 December 2026)
 **Asked for:** heavier impact on ground troops, a human nuke, motherships that reposition and fire again, aircraft that do not pop into view, a Defense mode, a fourth map between Metro and Megacity, map choice in every mode, a more polished title and loading screen with new taglines.
 **Built:** `sim/defense.js` and `shared/defense.js` (three resources, key sites, morale, alien commander), `core/defend.js`, nuke logic and cloud, three damage stages for motherships, runway, carrier and long-range arrivals, flung soldiers, Capital map, base-road fix, landmark damage in the simulation.
