@@ -2,7 +2,7 @@
 // Units are metres / seconds. Y up. yaw: forward = (sin(yaw), 0, cos(yaw)); models face +Z; same as THREE rotation.y = yaw.
 // MAP is fixed for the life of the page/worker/process, so everything below stays a plain constant (safe to bake into GLSL and typed-array sizes).
 // Page: ?map=metro or globalThis.__skyMap (set by index.html). Worker: host.js prefixes the script. Node: SKY_MAP=metro node test/x.mjs
-const DEFAULT_MAP = 'classic'; // the lead flips this to metro once it is ready
+const DEFAULT_MAP = 'mega'; // first visit; the opening screen offers the others, main.js guard() steps down if a phone cannot load it
 export const MAP = (() => { const g = globalThis; let m = g.__skyMap; if (!m && g.location?.search) m = new URLSearchParams(g.location.search).get('map'); if (!m && g.document) for (const f of [() => g.name, () => g.localStorage.skyfall]) try { m ||= JSON.parse(f() || '{}').map; } catch { } if (!m && typeof process !== 'undefined') m = process.env?.SKY_MAP; return m === 'metro' || m === 'classic' || m === 'mega' ? m : DEFAULT_MAP; })();
 export const METRO = MAP !== 'classic';  // either big map (streaming, sparse data, rural edges...)
 export const MEGA = MAP === 'mega';     // the 10x map; use only where it must differ from metro
