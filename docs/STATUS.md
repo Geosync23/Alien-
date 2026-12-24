@@ -26,7 +26,7 @@ No real phone or GPU has been available to any build session: frame rate, heat, 
 | Destroyed landmarks still block units | `landmarks/bases.js` `landmarkBlocks`, `sim/nav.js` | Recipe in `docs/LANDMARKS_AND_BASES.md` |
 | Convoys need 40 s or more | `sim/theatre.js`, `sim/ground.js` | Paratroops about 8 s, helicopters about 17 s, forward base 1.5 s |
 | With no base in reach, transports and convoys start about 900 m out in the open | `sim/theatre.js`, `sim/lift.js` | Visible when zoomed far out |
-| Streets run through some base grounds (Metro air base; both Megacity air bases and one army base) | big-map generators | Needs a generator fix and a re-bake |
+| Streets run through some base grounds (Metro air base; both Megacity air bases and one army base) | big-map generators | Causes and fix in `docs/CITY.md`; needs a re-bake of city and landmarks |
 | Megacity has no refinery or raceway | `landmarks/place.js` | No free site was found |
 | Landmarks do not avoid farms, golf or solar sites; the reservoir is larger than assumed | `landmarks/place.js`, `city/rural` | See `docs/COUNTRYSIDE.md` |
 | Countryside blast damage not re-tested in a real battle since its memory change | `city/rural` | |

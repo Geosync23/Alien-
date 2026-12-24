@@ -38,10 +38,11 @@ Maps: `classic` (4 km), `metro` (9 km), `mega` (13 km, default). Page: `?map=`; 
 3. Commands are queued and applied inside `World.step()`. Never emit events outside a step: they are wiped.
 4. Snapshot buffers are pooled. Valid while `curr`, then while `prev`, then overwritten. Loop to `n`, never to `ev.length`.
 5. Map-size constants come from `src/shared/const.js` (`WORLD`, `HALF`, `MASK_N`, `TERRAIN_N`). `MASK_N` is not a power of two on the big maps. Use `surfaceHeight()`, not `groundHeight()`, for feet, wheels and cameras.
-6. Classic seed 7 output must stay byte-identical (`node test/a_hash.mjs`). Metro and mega ship as frozen files in `assets/`; after any generator change, re-bake both the city and the landmark placement (`docs/RELEASING.md`).
+6. Classic seed 7 output must stay byte-identical (`SKY_MAP=classic node test/a_hash.mjs`). Metro and mega ship as frozen files in `assets/`; after any generator change, re-bake both the city and the landmark placement (`docs/RELEASING.md`).
 7. Shaders must be valid on strict phone GLES: no `pow` of a possibly negative base, no implicit int/float mixing, no non-constant sampler indexing, at most 16 samplers.
-8. Beware one-line files: many modules use long lines, so a `//` comment inserted mid-line silently disables the rest of it. Use `/* */`, and run the code after every edit.
-9. Verify by running. An empty test result is not a pass.
+8. Node commands default to the `mega` map: set `SKY_MAP` explicitly.
+9. Beware one-line files: many modules use long lines, so a `//` comment inserted mid-line silently disables the rest of it. Use `/* */`, and run the code after every edit.
+10. Verify by running. An empty test result is not a pass.
 
 ## Working agreement
 - After every meaningful change: update the subsystem document, `docs/STATUS.md` and `docs/HISTORY.md` in the same commit, and push to `main`. The owner asked for this explicitly.
