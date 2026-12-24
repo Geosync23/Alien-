@@ -33,7 +33,8 @@ export const STRIDE = 8;
 // missile: air layout; FL.TEAM_ALIEN says whose it is
 export const FL = { ALIVE:1, NEW:2 /* just spawned/teleported: do not interpolate from previous */, FIRING:4, BURNING:8 /* damaged, trails smoke */,
   DYING:16 /* air: tumbling to a crash; ground: fallen corpse / wreck */, TEAM_ALIEN:32, AFTERBURN:64, PANIC:128, HERO:256,
-  PARA:512 /* H_TROOP under a parachute canopy: y is above ground, drifting down */, OPEN:1024 /* ramp/doors/pod petals open, unloading */ };
+  PARA:512 /* H_TROOP under a parachute canopy: y is above ground, drifting down */, OPEN:1024 /* ramp/doors/pod petals open, unloading */,
+  FLUNG:2048 /* with DYING on soldiers: thrown through the air by a blast; aimPitch = tumble angle */ };
 
 // ---------- motherships, Float32, SHIP_STRIDE each, MAX_SHIPS ----------
 export const MAX_SHIPS = 3, SHIP_STRIDE = 16, SHIP_R = 520; // hull radius
@@ -61,6 +62,7 @@ export const EV = {
   SHIP_STATE:15, // x = ship index, y = new state, z = old state
   CALLOUT:16,    // UI message; x = message id (see MSG), y,z = params
   SPLASH:17,     // water impact: a = size
+  NUKE:19,       // x,y,z ground zero, a = blast radius, b = wave duration s, c = seconds of warning before it detonates
   DUST:18,       // dust burst / rolling dust: a = radius, b = strength
   HEAVY:40,      // heavy ordnance in flight (drawn by HeavyRenderer): x,y,z start; a,b,c end; d = HSHOT kind (heavy/layout.js); e = flight time s; f = apex/loft height m; g = launcher heavy slot
 };
