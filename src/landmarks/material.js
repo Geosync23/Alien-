@@ -1,10 +1,10 @@
 // The landmark uber-material: rigid part transforms from a data texture + procedural surfaces per material id (MAT in kit.js) + one TextureLibrary detail read.
 import * as THREE from 'three';
-export const PW = 64; // parts per texture row, 4 texels each
+export const PW = 64; // parts per texture row, 5 texels each: pos+scale, quat, pivot+broken, power/burn/heat, local burn centre+radius
 const PARS = `uniform highp sampler2D uParts; vec3 qrot(vec4 q,vec3 v){ return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v); }`;
-const VERT = `int pi_=int(aUP.z+.5); ivec2 pc=ivec2((pi_%${PW})*4,pi_/${PW}); vec4 T0=texelFetch(uParts,pc,0),T1=texelFetch(uParts,pc+ivec2(1,0),0),T2=texelFetch(uParts,pc+ivec2(2,0),0),T3=texelFetch(uParts,pc+ivec2(3,0),0);
+const VERT = `int pi_=int(aUP.z+.5); ivec2 pc=ivec2((pi_%${PW})*5,pi_/${PW}); vec4 T0=texelFetch(uParts,pc,0),T1=texelFetch(uParts,pc+ivec2(1,0),0),T2=texelFetch(uParts,pc+ivec2(2,0),0),T3=texelFetch(uParts,pc+ivec2(3,0),0),T4=texelFetch(uParts,pc+ivec2(4,0),0);
  vL=p; int id=int(aCol.a*255.+.5); if(id==24){ float k=aUP.x; float t=uTime*5.; p+=n*(sin(k*1.1-t+aUP.y*.4)*.18+sin(k*2.3-t*1.7)*.07)*min(k,6.)*.35; }
- wp=T0.xyz+qrot(T1,(p-T2.xyz)*T0.w); wn=qrot(T1,n); if(T0.w<=.001) kill=true; vC=vec4(aCol.rgb*aCol.rgb,float(id)); vX=aFx; vU=vec3(aUP.xy,float(pi_)); vS=vec4(T3.xyz,T2.w);`;
+ wp=T0.xyz+qrot(T1,(p-T2.xyz)*T0.w); wn=qrot(T1,n); if(T0.w<=.001) kill=true; vC=vec4(aCol.rgb*aCol.rgb,float(id)); vX=aFx; vU=vec3(aUP.xy,float(pi_)); vS=vec4(T3.xyz,T2.w); vH=T4;`;
 const FPARS = `
 float lin(float d,float w,float fw){ return clamp((w*.5-abs(d))/fw+.5,0.,1.)*min(1.,w/fw); }
 vec3 bumpN(vec3 N,vec3 P,float h,float k){ vec3 dx=dFdx(P),dy=dFdy(P); vec3 r1=cross(dy,N),r2=cross(N,dx); float det=dot(dx,r1); vec3 g=sign(det)*(dFdx(h)*r1+dFdy(h)*r2); return normalize(abs(det)*N-k*g); }
@@ -61,10 +61,10 @@ const SURF = `int id=int(vC.a+.5); vec3 a=vC.rgb; float gl=vX.y; vec2 u=vU.xy; v
  s.albedo=a; detail(s,lay,duv,dk_); a=s.albedo;
  if(hk>0.&&D<420.) s.normal=bumpN(s.normal,wpos,h*hk*smoothstep(420.,120.,D),1.);
  // damage: soot from fire, cracks and exposed dust on broken masonry
- if(burn>0.){ float n=noise2(u*.8+sd*9.)*.6+noise2(u*2.7)*.4; float k=clamp(burn*1.5-n*.8,0.,1.); a=mix(a,vec3(.018,.016,.015),k*.93); s.rough=mix(s.rough,.95,k); s.metal*=1.-k; em*=1.-k; em+=vec3(3.4,.75,.1)*heat*smoothstep(.52,.8,noise2(u*1.7+sd*3.)*.7+n*.35)*(.6+.4*sin(uTime*2.+n*20.)); }
+ if(burn>0.){ if(vH.w<900.) burn*=smoothstep(1.,.35,length(vL-vH.xyz)/max(vH.w,.1)+(bn-.5)*.5); float n=noise2(u*.8+sd*9.)*.6+noise2(u*2.7)*.4; float k=clamp(burn*1.5-n*.8,0.,1.); a=mix(a,vec3(.018,.016,.015),k*.93); s.rough=mix(s.rough,.95,k); s.metal*=1.-k; em*=1.-k; em+=vec3(3.2,.6,.07)*heat*smoothstep(.35,.9,burn)*smoothstep(.6,.86,noise2(u*1.7+sd*3.)*.7+n*.35)*(.6+.4*sin(uTime*2.+n*20.)); }
  if(brk>.5&&(id==1||id==2||id==3||id==26)){ float c=min(abs(noise2(u*.45+sd*11.)-.5),abs(noise2(u*.9+sd*23.)-.5)); a*=1.-.6*smoothstep(.03,.0,c); a=mix(a,vec3(.42,.38,.33),smoothstep(.5,.75,noise2(u*.7+5.))*.4*(up*.6+.4)); }
  s.albedo=a; s.emissive+=em; s.ao=s.normal.y<-.5?.6:1.; s.scorch=brk>.5?.35:.8;`;
-export function landmarkMaterials(ctx, tex) { const uniforms = { uParts: { value: tex } }, base = { env: ctx.env, attributes: 'in vec4 aCol,aFx; in vec3 aUP;', varyings: 'vec4 vC; vec4 vX; vec3 vU; flat vec4 vS; vec3 vL;', vertexPars: PARS, vertex: VERT, fragmentPars: FPARS, uniforms };
+export function landmarkMaterials(ctx, tex) { const uniforms = { uParts: { value: tex } }, base = { env: ctx.env, attributes: 'in vec4 aCol,aFx; in vec3 aUP;', varyings: 'vec4 vC; vec4 vX; vec3 vU; flat vec4 vS; flat vec4 vH; vec3 vL;', vertexPars: PARS, vertex: VERT, fragmentPars: FPARS, uniforms };
   const solid = ctx.makeWorldMaterial({ ...base, name: 'landmark', surface: SURF, depthDiscard: `int id=int(vC.a+.5); if(id==22){ vec2 f=fract(vU.xy); float w=max(vX.z,.05)*1.3+.03; float d=min(abs(f.x-f.y),abs(f.x+f.y-1.)); if(d>w*.5) discard; }` });
   const glass = ctx.makeWorldMaterial({ ...base, name: 'landmark-glass', side: THREE.DoubleSide, scorch: false, surface: `vec3 V=normalize(uCam-wpos); vec2 q=vU.xy/1.6; vec3 j=vec3(hash21(floor(q)),hash21(floor(q)+5.),hash21(floor(q)+9.))-.5; s.normal=normalize(s.normal+j*.07); float f=pow(1.-abs(dot(V,s.normal)),3.); s.albedo=vC.rgb*.3; s.rough=.04; float dirt=noise2(vU.xy*.7)*.5+noise2(vU.xy*3.)*.2; s.alpha=clamp(.13+f*.6+dirt*.1,0.,.9); s.emissive=vec3(1.,.7,.35)*uNight*.10*vS.x; if(vS.w>.5&&hash21(floor(q)+floor(vU.z))>.3) discard; if(vS.y>0.&&hash21(floor(q)+3.)<vS.y*1.2) discard;` });
   glass.transparent = true; glass.depthWrite = false; return { solid, glass, uniforms }; }
