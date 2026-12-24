@@ -1,5 +1,5 @@
 // Pure, deterministic landmark placement from the city data. placeLandmarks(city) -> [{kind,x,y,z,yaw,r,clear:[[x,z,r]..]}]
-import { HALF, M } from '../shared/const.js'; import { surfaceHeight, groundHeight, maskAt } from '../shared/cityutil.js';
+import { HALF, M, CH } from '../shared/const.js'; import { surfaceHeight, groundHeight, maskAt } from '../shared/cityutil.js';
 const cache = new WeakMap();
 export function placeLandmarks(city) { let L = cache.get(city); if (!L) cache.set(city, L = place(city)); return L; }
 function place(city) {
@@ -29,6 +29,6 @@ function place(city) {
   const docks = spots.filter(s => s.kind === 'dock').sort((a, b) => b.r - a.r); if (docks[0]?.r > 46) add('refinery', docks[0].x, docks[0].z, ang(docks[0].x, docks[0].z), Math.min(66, docks[0].r), { y: docks[0].y }); if (docks[1]?.r > 44) add('power', docks[1].x, docks[1].z, ang(docks[1].x, docks[1].z), Math.min(56, docks[1].r), { y: docks[1].y });
   // ---- plazas: each landmark takes the best remaining one
   const pz = spots.filter(s => s.kind === 'plaza' && s.r >= 21 && Math.max(Math.abs(s.x), Math.abs(s.z)) < 1990); const take = (minR, score) => { let b = -1, bs = 1e9; pz.forEach((p, i) => { if (p.r < minR || !freeOf(p.x, p.z, minR)) return; const s = score(p) + (p.reserved ? 0 : 260); if (s < bs) { bs = s; b = i; } }); return b < 0 ? null : pz.splice(b, 1)[0]; }; const d2 = (x, z) => p => Math.hypot(p.x - x, p.z - z); let p;
-  if (p = take(24, d2(20, -80))) add('media', p.x, p.z, ang(p.x, p.z), 24, { y: p.y }); if (p = take(26, p => Math.hypot(p.x, p.z) * .5 - p.r * 14)) add('fountain', p.x, p.z, ang(p.x, p.z), 26, { y: p.y }); if (p = take(21, d2(-650, 300))) add('clock', p.x, p.z, ang(p.x, p.z), 14, { y: p.y, clear: [[p.x, p.z, 18]] }); if (p = take(24, d2(600, 100))) add('site', p.x, p.z, ang(p.x, p.z), 24, { y: p.y });
+  if (p = take(24, d2(20, -80))) add('media', p.x, p.z, ang(p.x, p.z), 24, { y: p.y }); if (p = take(26, p => Math.hypot(p.x, p.z) * .5 - p.r * 14)) add('fountain', p.x, p.z, ang(p.x, p.z), 26, { y: p.y }); if (p = take(21, d2(-650, 300))) add('clock', p.x, p.z, ang(p.x, p.z), 14, { y: p.y, clear: [[p.x, p.z, 18]] }); if (p = take(24, d2(600, 100))) { const B = city.buildings; let jib = 38; for (let i = 0; i < B.count; i++) { const d = Math.hypot(B.x[i] - p.x, B.z[i] - p.z); if (d < 80 && B.y[i] + B.ny[i] * CH > p.y + 48) jib = Math.min(jib, d - Math.hypot(B.nx[i], B.nz[i]) * 3.5 - 18); } add('site', p.x, p.z, ang(p.x, p.z), 24, { y: p.y, jib: Math.max(15, jib) }); }
   return out;
 }

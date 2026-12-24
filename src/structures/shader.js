@@ -4,9 +4,10 @@ export const attributes = `in vec4 aP; in vec4 aN; in vec4 aD;`;
 export const varyings = `vec3 vL; vec3 vLN; flat int vB; flat int vK; flat vec3 vA; float vCh; flat vec2 vHot;`;
 export const vertexPars = `uniform float uClk; uniform highp sampler2D uBld; uniform highp sampler2D uDyn;
 vec3 rod(vec3 v, vec3 k, float a){ float c=cos(a), s=sin(a); return v*c+cross(k,v)*s+k*dot(k,v)*(1.-c); }`;
-// dyn texels: 0 t0,dur,mode(1 pancake 2 topple 3 burst),yFail | 1 dir.xyz (local),reach | 2 rubble rise t0,last hit t,chunk size m,ground y | 3 spare
+// dyn texels: 0 t0,dur,mode(1 pancake 2 topple 3 burst),yFail | 1 dir.xyz (local),reach | 2 rubble rise t0,last hit t,chunk size m,ground y | 3 mesh generation shown: main, falling (parity)
 export const vertex = `
- int b=int(aP.w+.5); ivec2 sc=ivec2((b&127)*8,b>>7), dc=ivec2((b&255)*4,b>>8); vec4 B0=texelFetch(uBld,sc,0); vec4 D2=texelFetch(uDyn,dc+ivec2(2,0),0); vec3 l=aP.xyz/${POS.toFixed(1)}; vec3 ln=(aN.xyz-128.)/127.; int kd=int(aD.x+.5); bool fall=kd>=128; kd&=127;
+ int b=int(aP.w+.5); ivec2 sc=ivec2((b&127)*8,b>>7), dc=ivec2((b&255)*4,b>>8); vec4 B0=texelFetch(uBld,sc,0); vec4 D2=texelFetch(uDyn,dc+ivec2(2,0),0); vec3 l=aP.xyz/${POS.toFixed(1)}; vec3 ln=(aN.xyz-128.)/127.; int kd=int(aD.x+.5); bool fall=kd>=128;
+ if((kd&64)==0){ vec4 D3=texelFetch(uDyn,dc+ivec2(3,0),0); if(int((fall?D3.y:D3.x)+.5)!=((kd>>5)&1)) kill=true; } kd&=31;
  vL=l; vLN=ln; vB=b; vK=fall?kd|128:kd; vA=vec3(aD.yz/255.,aD.w); vCh=aN.w/255.; vHot=vec2(D2.y,0.);
  if(fall){ vec4 D0=texelFetch(uDyn,dc,0), D1=texelFetch(uDyn,dc+ivec2(1,0),0); vec4 B1=texelFetch(uBld,sc+ivec2(1,0),0); float T=uClk-D0.x; int id=int(aN.w+.5); vCh=kd==0?.12:.5; vHot.y=1.;
   float cs=mod(D2.z,1000.), cv=floor(D2.z/1000.); vec3 ci=vec3(float(id&15),aD.w,float(id>>4)); vec3 C=(ci+.5)*vec3(cs,cv,cs)-vec3(B1.x,0.,B1.y); C.y=min(C.y,B1.z-1.); vec3 r=hash33(ci*1.37+float(b&1023)*.171), r2=hash33(ci.zxy*2.11+float(b&511)*.313); vec3 o=l-C; float gy=D2.w; float sh=1.; vec3 ax=normalize(r-.5+vec3(.01)); float an=0.; vec3 Q=C;
