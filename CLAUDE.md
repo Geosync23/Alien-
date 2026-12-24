@@ -19,6 +19,7 @@ Browser alien-invasion battle simulator. Three.js r188 + WebGL2, plain JavaScrip
 | Defense mode: rules, economy, morale, alien commander | `docs/DEFENSE_MODE.md` |
 | Colossus, bombers, fleet, artillery | `docs/HEAVY_UNITS.md` |
 | Unit models, mothership look, explosions, particles | `docs/UNITS_AND_FX.md` |
+| Optimisation rules, hot spots, change log | `docs/OPTIMIZATION.md` |
 | Engine, materials, lighting, quality tiers, frame pacing | `docs/RENDERING.md` |
 | Buttons, tracking, planning, camera, cinematics, sound | `docs/INTERFACE_AND_AUDIO.md` |
 `CONTRACT.md` is the original working contract between the builders. It is historical: where it and `docs/` or the code disagree, the code wins, then `docs/`.

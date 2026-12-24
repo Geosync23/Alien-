@@ -3,6 +3,16 @@ _Update this file in every working session. Newest information wins over every o
 
 **Last updated:** 24 December 2026 · **Release:** 3 (Defense mode, nuke, Capital map), live. `main` equals the live page
 
+## In progress: release 4, optimisation (not on the live page yet)
+Brief, rules, hot spots and the change log: `docs/OPTIMIZATION.md`. Six graphics presets, army size separate from graphics, a settings screen reachable from the menu and the game (done, `core/settings.js`), and an optimisation pass that must not lose effects or density.
+| Part | State |
+|---|---|
+| Settings screen, presets, army size | Done. Check the wording in `PRESET_TEXT` once the presets are final |
+| GPU work (`render/`, `fx/`, `engine.js`), presets `min` and `vlow` | In progress |
+| CPU and geometry work (`sim/`, `city/`, `structures/`, `units/`...) | In progress |
+| Review: before/after pictures and benchmark (`test/q_*.mjs`) | In progress |
+Baseline for comparisons: commit `1cf6752`.
+
 ## What is live
 | Page | Contents | Artifact id |
 |---|---|---|
