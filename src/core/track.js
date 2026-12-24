@@ -9,8 +9,8 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + 
 const CELL = 96, GN = Math.ceil(WORLD / CELL), V = new THREE.Vector3();
 const WHAT = { troops: 'Infantry', infantry: 'Infantry', armor: 'Armor', mech: 'Mechanized infantry', aa: 'Air defense', helis: 'Helicopters', artillery: 'Artillery', fob: 'Reinforcements' }, HOW = { convoy: 'by road', airlift: 'by helicopter', paradrop: 'by parachute', pods: 'in drop pods', dropship: 'by dropship', fob: 'from a forward base', placed: 'dug in' };
 const CARRIER = { airlift: [K.H_TRANSPORT], paradrop: [K.H_CARGO], convoy: [K.H_TRUCK, K.H_APC, K.H_TANK, K.H_AA], pods: [K.A_POD], dropship: [K.A_DROPSHIP] }, COMMAND = { troops: 0, armor: 0, aa: 0, helis: 0, artillery: 0, alienGround: 1, pods: 1 };
-export const describe = d => { const w = d.team === 1 ? 'Alien ground force' : WHAT[d.what] || 'Reinforcements', h = HOW[d.method]; return h ? `${w} ${h}` : w; };
-const phase = d => d.state === 'inbound' ? (d.eta > 0 ? `Arriving in ${Math.ceil(d.eta)} s` : 'Arriving now') : d.state === 'landing' ? 'Unloading now' : d.state === 'moving' ? 'Moving to the front' : d.state === 'fighting' ? 'In the fight' : 'In position';
+export const describe = d => { const w = d.team === 1 ? 'Alien ground force' : WHAT[d.what] || 'Reinforcements', h = d.what === 'helis' ? '' : HOW[d.method]; return h ? `${w} ${h}` : w; };
+export const phase = d => d.what === 'helis' && !(d.eta > 0) ? 'On station' : d.state === 'inbound' ? (d.eta > 0 ? `Arriving in ${Math.ceil(d.eta)} s` : 'Arriving now') : d.state === 'landing' ? 'Unloading now' : d.state === 'moving' ? 'Moving to the front' : d.state === 'fighting' ? 'In the fight' : 'In position';
 
 export class Track {
   constructor(cinema, ui) {
@@ -24,7 +24,9 @@ export class Track {
   // ---------- reading ----------
   _read() {
     const o = this.sim.ops; if (o) { if (o === this.ops) return; this.ops = o; this.battles = o.battles || []; this.deploys = (o.deploys || []).filter(d => d.state !== 'done'); this.bases = o.bases?.length ? o.bases : this.homes; } else { this.battles = this._guess(); this.bases = this.homes; }
-    const w = this.wait; for (const d of this.deploys) { if (this.seen.has(d.id)) continue; this.seen.add(d.id); if (w && this.time < w.until && d.team === w.team && d.method !== 'placed') this._offer(d); }
+    const w = this.wait; for (const d of this.deploys) { if (this.seen.has(d.id)) continue; this.seen.add(d.id); if (w && d.team === w.team && d.method !== 'placed') { w.got.push(d.id); w.at ||= this.time + .6; } }
+    if (w && w.at && this.time > w.at) { const q = d => ({ paradrop: 30, airlift: 26, pods: 24, dropship: 22, convoy: 8 }[d.method] || 0) - Math.abs(d.eta - 9), L = this.deploys.filter(d => w.got.includes(d.id)).sort((a, b) => q(b) - q(a)); this.wait = null; if (L[0]) this._offer(L[0]); } else if (w && this.time > w.until) this.wait = null; // one order may raise several columns: offer the one worth seeing
+    const f = this.fob; if (f && this.ops) { const n = this.bases.find(b => b.kind === 'fob' && !f.had.has(b.id) && Math.hypot(b.x - f.x, b.z - f.z) < 130); if (n) { this.fob = null; this.ui.say(n.name + ' is up and running'); } else if ((this.sim.curr?.time ?? 0) - f.t > 1.4) { this.fob = null; this.ui.say(f.had.size >= 6 ? 'Six forward bases is the limit' : 'That building will not work as a base. Try another one'); } }
     if (this.offer) { this.offer.d = this.deploys.find(d => d.id === this.offer.d.id); if (!this.offer.d || this.time > this.offer.until) this.offer = null; }
     if (this.sel && this.rig.follow !== this.fn) this.sel = null; // the viewer moved on
     this.ui.track(this);
@@ -48,7 +50,7 @@ export class Track {
   /** least obstructed angle on a point, close to the present heading */
   _view(a, d, only) { const s = this.rig.sky, g = this.rig.g; let best = -9, yaw = g.yaw, pitch = .7; for (const p of [.5, .64, .8, .98, 1.18]) for (const o of only ? [0] : [0, .4, -.4, .9, -.9, 1.6, -1.6, 2.6]) { const w = g.yaw + o, cp = Math.cos(p) * d, y = a.y + 5; let c = 0; for (const e of [-.16, 0, .16]) { const ex = Math.cos(w) * d * e, ez = -Math.sin(w) * d * e; c += s ? s.ray(a.x + ex, y + 4, a.z + ez, a.x + Math.sin(w) * cp + ex, y + Math.sin(p) * d, a.z + Math.cos(w) * cp + ez) : 1; } const v = c - Math.abs(p - .56) * .9 - Math.abs(o) * .12; if (v > best) { best = v; yaw = w; pitch = p; } } return { yaw, pitch }; }
   _near(x, z, r) { let b = null, bd = r; for (const q of this.battles) { const d = Math.hypot(q.x - x, q.z - z); if (d < bd) { bd = d; b = q; } } return b; }
-  _carrier(d) { const c = this.sim.curr?.u, off = this.rig.slots, ks = CARRIER[d.method]; if (!c || !ks) return -1; for (const k of ks) { let b = -1, bd = 420 * 420; for (let i = off[k]; i < off[k + 1]; i++) { const o = i * STRIDE, f = c[o + 7] | 0; if (!(f & FL.ALIVE) || f & FL.DYING) continue; const q = (c[o] - d.x) ** 2 + (c[o + 2] - d.z) ** 2; if (q < bd) { bd = q; b = i; } } if (b >= 0) { this.carK = k; return b; } } return -1; }
+  _carrier(d) { const c = this.sim.curr?.u, off = this.rig.slots, ks = d.what === 'helis' ? [K.H_HELI] : CARRIER[d.method]; if (!c || !ks) return -1; for (const k of ks) { let b = -1, bd = 420 * 420; for (let i = off[k]; i < off[k + 1]; i++) { const o = i * STRIDE, f = c[o + 7] | 0; if (!(f & FL.ALIVE) || f & FL.DYING) continue; const q = (c[o] - d.x) ** 2 + (c[o + 2] - d.z) ** 2; if (q < bd) { bd = q; b = i; } } if (b >= 0) { this.carK = k; return b; } } return -1; }
   _canopies(d) { const c = this.sim.curr?.u, off = this.rig.slots; let n = 0, x = 0, y = 0, z = 0; for (let i = off[K.H_TROOP]; i < off[K.H_TROOP + 1]; i++) { const o = i * STRIDE, f = c[o + 7] | 0; if (!(f & FL.PARA) || !(f & FL.ALIVE) || (c[o] - d.x) ** 2 + (c[o + 2] - d.z) ** 2 > 490000) continue; n++; x += c[o]; y += c[o + 1]; z += c[o + 2]; } return n ? { x: x / n, y: y / n, z: z / n } : null; }
   // what the camera should look at now: {x,y,z, d distance, p? pitch, yaw?}
   _aim(dt) {
@@ -58,7 +60,7 @@ export class Track {
     if (d.state === 'fighting' || d.state === 'done') { const b = this._near(d.x, d.z, 600); if (b) return this._to(b); }
     if (d.state === 'inbound' || d.state === 'landing') { let q = this.car >= 0 ? this.c.pos(this.car, this.o) : null; if (q && (q.f & FL.DYING || Math.hypot(q.x - d.x, q.z - d.z) > 700)) q = null; if (!q && !(this.time < this.carT)) { this.carT = this.time + .5; this.car = this._carrier(d); q = this.car >= 0 ? this.c.pos(this.car, this.o) : null; }
       if (d.method === 'paradrop' && d.state === 'landing') { if (!(this.time < this.parT)) { this.parT = this.time + .25; this.par = this._canopies(d); } if (this.par) return { x: this.par.x, y: this.par.y, z: this.par.z, d: 150 * port, p: .3, soft: 1, key }; }
-      if (q) { const air = this.carK === K.H_TRANSPORT || this.carK === K.H_CARGO || this.carK === K.A_DROPSHIP, heli = this.carK === K.H_TRANSPORT, sp = Math.hypot(q.a, q.c), big = this.carK === K.H_CARGO || this.carK === K.A_DROPSHIP; if (d.state === 'inbound') return { x: q.x, y: q.y + 2, z: q.z, d: (big ? 95 : air ? 72 : this.carK === K.A_POD ? 130 : 48) * port, p: air ? .26 : .34, yaw: air && sp > 8 ? Math.atan2(q.a, q.c) + Math.PI + .6 : heli ? q.r + Math.PI + .6 : air || this.carK === K.A_POD ? undefined : q.a + Math.PI + .6, key }; return { x: q.x, y: lerp(this.gy(q.x, q.z), q.y, .35) + 2, z: q.z, d: 88 * port, p: .42, key }; } }
+      if (q) { const air = this.carK === K.H_TRANSPORT || this.carK === K.H_HELI || this.carK === K.H_CARGO || this.carK === K.A_DROPSHIP, heli = this.carK === K.H_TRANSPORT || this.carK === K.H_HELI, sp = Math.hypot(q.a, q.c), big = this.carK === K.H_CARGO || this.carK === K.A_DROPSHIP; if (d.state === 'inbound') return { x: q.x, y: q.y + 2, z: q.z, d: (big ? 95 : air ? 72 : this.carK === K.A_POD ? 130 : 48) * port, p: air ? .26 : .34, yaw: air && sp > 8 ? Math.atan2(q.a, q.c) + Math.PI + .6 : heli ? q.r + Math.PI + .6 : air || this.carK === K.A_POD ? undefined : q.a + Math.PI + .6, key }; return { x: q.x, y: lerp(this.gy(q.x, q.z), q.y, .35) + 2, z: q.z, d: 88 * port, p: .42, key }; } }
     return { x: d.x, y: this.gy(d.x, d.z) + 4, z: d.z, d: (d.state === 'inbound' ? 190 : 120) * port, soft: 1, key };
   }
   _to(b) { this.sel = { kind: 'battle', id: b.id, name: b.name }; const a = this._aim(0); if (a) this._glide(a, !(this.rig.orbitT > this.t0)); this.off = null; this.ui.track(this); return a; }
@@ -74,17 +76,20 @@ export class Track {
     return p;
   }
   /** a command that brings ground forces was given by hand */
-  ordered(cmd) { const t = COMMAND[cmd]; if (t === undefined) return; this.wait = { team: t, until: this.time + 6 }; }
-  _offer(d) { this.wait = null; if (this.auto && this.sel?.kind !== 'deploy') { this.follow('deploy', d.id); return; } this.offer = { d, until: this.time + 11 }; }
+  ordered(cmd) { const t = COMMAND[cmd]; if (t === undefined) return; this.wait = { team: t, until: this.time + 6, got: [] }; }
+  _offer(d) { if (this.auto && this.sel?.kind !== 'deploy') { this.follow('deploy', d.id); return; } this.offer = { d, until: this.time + 11 }; }
+
+  /** ask for a forward base; the simulation refuses silently, so watch whether one appears */
+  base(p) { this.fob = { ...p, t: this.sim.curr?.time ?? 0, had: new Set(this.bases.filter(b => b.kind === 'fob').map(b => b.id)) }; this.ui.send({ cmd: 'fob', ...p }); }
 
   // ---------- taps ----------
   pick(sx, sy) { const cam = this.rig.cam, v = V.set(sx / innerWidth * 2 - 1, 1 - sy / innerHeight * 2, .5).unproject(cam).sub(cam.position).normalize(), o = cam.position; let t = 0; for (let i = 0; i < 900; i++) { const x = o.x + v.x * t, y = o.y + v.y * t, z = o.z + v.z * t, h = y - surfaceHeight(this.city, x, z); if (h < .3) return Math.abs(x) > HALF - 8 || Math.abs(z) > HALF - 8 ? null : { x, z }; t += Math.max(1, h * .45); if (t > 30000) break; } return null; }
   /** nearest building that could still serve as a base */
-  building(x, z, r = 60) { const B = this.city.buildings, T = this.c.sky?.top; let b = -1, bd = r * r; for (let i = 0; i < B.count; i++) { const d = (B.x[i] - x) ** 2 + (B.z[i] - z) ** 2; if (d < bd && (!T || T[i] > B.y[i] + 6)) { bd = d; b = i; } } return b; }
+  building(x, z, r = 60) { const B = this.city.buildings, T = this.c.sky?.top; let b = -1, bd = r * r; for (let i = 0; i < B.count; i++) { const d = (B.x[i] - x) ** 2 + (B.z[i] - z) ** 2; if (d < bd && !(B.style[i] >= 12 && B.style[i] <= 15) && (!T || T[i] > B.y[i] + 6)) { bd = d; b = i; } } return b; }
   dry(x, z) { const m = maskAt(this.city, x, z); return m !== M.WATER && m !== M.OUT; }
   tap(x, y) { const u = this.ui; if (u.menuOpen()) { u.menu(); return true; } const p = this.pick(x, y); if (this.arm) { if (p) this.arm(p, x, y); return true; } if (!p) return true; const go = (cmd, o) => () => { this.ordered(cmd); u.send({ cmd, ...p, ...o }); }, dry = this.dry(p.x, p.z), L = [];
-    if (dry) { L.push(['Send troops', go('troops'), 'hu'], ['Send armor', go('armor'), 'hu']); if (this.building(p.x, p.z) >= 0) L.push(['Forward base', go('fob'), 'hu']); }
-    L.push(['Orbital laser', go('orbital'), 'hu'], ['Missile salvo', go('missiles'), 'hu']); if (dry) L.push(['Drop pods', go('pods'), 'al']); L.push(['City beam', go('laser'), 'al'], ['Street view', () => { this.c.auto = false; this.stop(); this.rig.follow = null; this.rig.set({ x: p.x, z: p.z, dist: 14, pitch: .12 }); }, 'wide']); u.menu(x, y, L); return true; }
+    if (dry) { L.push(['Send troops', go('troops'), 'hu'], ['Send armor', go('armor'), 'hu']); if (this.building(p.x, p.z) >= 0) L.push(['Forward base', () => this.base(p), 'hu']); }
+    L.push(['Orbital laser', go('orbital'), 'hu'], ['Missile salvo', go('missiles'), 'hu']); if (dry) L.push(['Drop pods', go('pods'), 'al']); L.push(['City beam', go('laser'), 'al'], ['Street view', () => { this.c.auto = false; this.stop(); this.rig.follow = null; this.rig.set({ x: p.x, z: p.z, dist: 14, pitch: .12 }); }, 'any']); u.menu(x, y, L); return true; }
   goto(x, z, d) { const r = this.rig; this.c.auto = false; this.stop(); r.follow = null; r.set({ x: clamp(x, -HALF, HALF), z: clamp(z, -HALF, HALF), ...(d ? { dist: d } : {}) }); }
 
   // ---------- markers ----------

@@ -1,7 +1,7 @@
 // Sim-side authority over every building cell and bridge/viaduct segment. Pure JS, runs in the sim worker.
 import { CW, CH, HALF, WORLD, METRO, MASK_N, EV, EV_MAX, CAUSE, STYLE, SEG, M, blastRadius } from '../shared/const.js';
 import { groundHeight, surfaceHeight } from '../shared/cityutil.js';
-import { mulberry } from '../shared/rng.js';
+import { EventBuffer } from '../shared/emit.js'; import { mulberry } from '../shared/rng.js';
 import { buildMassing, RubbleField, Tiles, depositCell, depositStrip } from './massing.js';
 
 //                 HOUSE ROW APT OFG OFS TWG TWD BRU WAR RET PAR CIV CAP SPI STA STN
@@ -10,6 +10,13 @@ const FAIL =      [.5, .45, .4, .4, .42, .44, .38, .26, .34, .45, .42, .36, .3, 
 const HC = 32, HB = WORLD / HC, WORK = 26000;   // spatial hash; support/collapse work units (cells) per tick
 const SEG_HP = [340, 230, 280, 260];
 
+// A dozen buildings wrecked in every way there is, before the battle: the engine compiles the hot paths during loading instead of during the first collapse (a cold first collapse took 5-40 ms on a laptop core).
+function rehearse(city, limit) {
+  const S = STYLE, L = [[4, 30, 4, S.TOWER_GLASS], [5, 26, 5, S.TOWER_DECO], [4, 8, 3, S.OFFICE_STONE], [2, 1, 2, S.HOUSE], [3, 5, 2, S.APARTMENT], [6, 20, 3, S.TOWER_GLASS], [2, 2, 3, S.ROWHOUSE], [5, 7, 3, S.BRUTALIST], [4, 24, 4, S.OFFICE_GLASS], [2, 1, 2, S.SUBURB], [3, 4, 3, S.RETAIL], [6, 2, 4, S.WAREHOUSE]], n = L.length * 3, f = g => Float32Array.from({ length: n }, (_, i) => g(i, L[i % L.length])), u = k => Uint8Array.from({ length: n }, (_, i) => L[i % L.length][k]);
+  const B = { count: n, x: f(i => (i % 6) * 38 - 95), z: f(i => ((i / 6) | 0) * 34 - 85), y: f(() => 10), rot: f(i => i * .37), nx: u(0), ny: u(1), nz: u(2), style: u(3), seed: Uint16Array.from({ length: n }, (_, i) => i * 1237), district: new Uint8Array(n) }, sg = { count: 2 }; for (const k of ['x', 'y', 'z', 'rot', 'pitch', 'link']) sg[k] = new Float32Array(2); sg.kind = new Uint8Array(2).fill(SEG.STATION ?? 2); sg.len = new Float32Array(2).fill(30); sg.width = new Float32Array(2).fill(9);
+  const ev = new EventBuffer(), W = { city: { ...city, buildings: B, segs: sg }, events: ev, emit: ev.emit.bind(ev), stats: {}, opt: { seed: 1 }, rehearsal: true }, D = new Destruct(W), T0 = performance.now(), R = D.rng; let acc = 0;
+  for (let i = 0; i < 260 && performance.now() - T0 < limit; i++) { ev.reset(); const b = (i * 7) % n; if (i < 200) { D.explode(B.x[b] + (R() - .5) * 20, 12 + R() * B.ny[b] * 5, B.z[b] + (R() - .5) * 20, 8, 240, 5, 0, 3); if (i % 9 === 0) D.collapse(b, i % 2 ? 0 : 3, i % 18 === 0 && B.ny[b] > 9 ? 1 : 0, .7, .7, .1); } if (i === 150) D.startWave(0, 12, 0, 160, 3, 1); if (i > 120 && i < 140) D.beam(40, 30, 25, .05); D.tick(.05); for (let k = 0; k < 40; k++) { const x = (R() - .5) * 240, z = (R() - .5) * 240; acc += D.topAt(x, z) + D.walkHeight(x, z) + D.solidAt(x, 20, z) + (D.blocked(x, z) ? 1 : 0) + (D.raycast(x, 60, z, x + 80 * R(), 0, z - 90 * R()) ? 1 : 0); } }
+  return acc; }
 export class Destruct {
   constructor(world) {
     this.world = world; const city = this.city = world.city, B = city.buildings, n = B.count; this.rng = mulberry(((world.opt?.seed ?? 7) * 104729) | 0); this.emit = world.emit;
@@ -44,7 +51,7 @@ export class Destruct {
       for (let b = 0; b < n; b++) this._foot(b, 4, 0, i => { this._setTop(i); }); for (let i = 0; i < m; i++) this._segFoot(i, k => { this._setTop(k); }); }
     // --- work queues
     this.dirty = []; this.dirtyHead = 0; this.later = []; this.waves = []; this.defer = []; this.touched = []; this.tflag = new Uint8Array(n); this.crush = []; // crush: [x,z,r, ...] ground spots hit by falling masonry this tick (Combat may read and must not need to clear)
-    this.segDirty = [];
+    this.segDirty = []; if (!world.rehearsal && !world.noWarm) rehearse(city, 220);
   }
   _hb(v) { v = ((v + HALF) / HC) | 0; return v < 0 ? 0 : v > HB - 1 ? HB - 1 : v; }
   _foot(b, cell, pad, f) { const B = this.city.buildings, c = this.cos[b], s = this.sin[b], hx = B.nx[b] * CW / 2, hz = B.nz[b] * CW / 2, ex = hx * Math.abs(c) + hz * Math.abs(s) + pad, ez = hx * Math.abs(s) + hz * Math.abs(c) + pad, n = HALF * 2 / cell, nx = B.nx[b], nz = B.nz[b];
