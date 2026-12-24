@@ -1,10 +1,11 @@
 // Combat's view of the set-piece units (world.heavy, owned by src/heavy): compact per-team target lists, aim points, damage forwarding.
+import { doubles } from '../shared/shape.js';
 import { HEAVY_STRIDE, K, SHOT, EXPL, EV } from '../shared/const.js';
 import { HV, HT, HRAD, HLEN, CS, BS, WS, AS, slotType, slotTeam } from '../heavy/layout.js';
 import { rnd, rr } from './units.js';
 const SLOTS = 36, live = (t, s) => t === HT.COLOSSUS ? s >= CS.DROP && s <= CS.KNEEL : t === HT.BOMBER ? s === BS.FLY : t <= HT.DESTROYER ? s === WS.UNDERWAY || s === WS.STATION : s >= AS.DRIVE && s <= AS.FIRE;
 export class Heavies {
-  constructor(c) { this.w = c.world; this.U = c.units; this.n = new Int32Array(2); this.l = [new Int32Array(SLOTS), new Int32Array(SLOTS)]; this.ok = new Uint8Array(SLOTS); this.x = this.y = this.z = this.r = 0; }
+  constructor(c) { this.w = c.world; this.U = c.units; this.n = new Int32Array(2); this.l = [new Int32Array(SLOTS), new Int32Array(SLOTS)]; this.ok = new Uint8Array(SLOTS); doubles(this, 'x', 'y', 'z', 'r'); }
   refresh() { const h = this.w.heavy; this.n[0] = this.n[1] = 0; if (!h) return; for (let i = 0; i < SLOTS; i++) { const a = live(slotType(i), h[i * HEAVY_STRIDE + HV.STATE] | 0) ? 1 : 0; this.ok[i] = a; if (a) { const t = slotTeam(i); this.l[t][this.n[t]++] = i; } } }
   // centre of slot i → this.x,y,z,r
   pos(i) { const h = this.w.heavy, o = i * HEAVY_STRIDE, t = slotType(i); this.x = h[o + HV.X]; this.y = h[o + HV.Y] + (t > HT.BOMBER ? t <= HT.DESTROYER ? 14 : 2 : 0); this.z = h[o + HV.Z]; this.r = HRAD[t]; }

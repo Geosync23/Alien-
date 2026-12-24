@@ -1,4 +1,5 @@
 // Civilians: pedestrians on sidewalks / parks, cars on the lane graph with spacing, lights and smooth junction curves; panic near danger.
+import { doubles } from '../shared/shape.js';
 import { K, EV, EXPL, STRIDE, HALF, M, MASK_N, METRO } from '../shared/const.js';
 import { maskAt } from '../shared/cityutil.js';
 import { streetTrims } from '../city/streets.js';
@@ -12,7 +13,7 @@ export class Civ {
     this.ce = new Int32Array(nc); this.cd = new Uint8Array(nc); this.cl = new Uint8Array(nc); this.cs = F(nc); this.cL = F(nc); this.ne = new Int32Array(nc); this.nd = new Uint8Array(nc); this.nl = new Uint8Array(nc); this.cp = new Uint8Array(nc); this.bz = F(nc * 6); this.ah = new Int32Array(nc).fill(-1); this.key = new Int32Array(nc).fill(-1); this.last = new Int32Array(n * 8).fill(-1); this.v = F(nc); this.stk = F(nc);
     this.pe = new Int32Array(np); this.pd = new Int8Array(np); this.pside = new Int8Array(np); this.ptx = F(np); this.ptz = F(np); this.pj = F(np);
     // weighted edge pick: length * (denser downtown)
-    this.cum = new Float64Array(n); this.wst = new Float32Array(METRO ? n : 0); this.ox0 = this.oz0 = 1e9; this.rp = this.rc = 0; let s = 0; for (let e = 0; e < n; e++) { const x = N.x[E.a[e]], z = N.z[E.a[e]]; s += this.len[e] * (METRO ? this.wst[e] = this.life(x, z) : .35 + 1.6 * Math.exp(-(x * x + z * z) / 1.3e6)) * (E.kind[e] === 1 ? 1.5 : 1); this.cum[e] = s; } this.parks = []; const k = city.mask.kind; for (let t = 0; t < 60000 && this.parks.length < 900; t++) { const i = rnd() * k.length | 0; if (k[i] === M.PARK || k[i] === M.PLAZA || k[i] === M.BEACH) this.parks.push(i); }
+    this.cum = new Float64Array(n); this.wst = new Float32Array(METRO ? n : 0); this.ox0 = this.oz0 = 1e9; doubles(this, 'ox0', 'oz0'); this.rp = this.rc = 0; let s = 0; for (let e = 0; e < n; e++) { const x = N.x[E.a[e]], z = N.z[E.a[e]]; s += this.len[e] * (METRO ? this.wst[e] = this.life(x, z) : .35 + 1.6 * Math.exp(-(x * x + z * z) / 1.3e6)) * (E.kind[e] === 1 ? 1.5 : 1); this.cum[e] = s; } this.parks = []; const k = city.mask.kind; for (let t = 0; t < 60000 && this.parks.length < 900; t++) { const i = rnd() * k.length | 0; if (k[i] === M.PARK || k[i] === M.PLAZA || k[i] === M.BEACH) this.parks.push(i); }
     for (let i = 0, m = Math.round(np * .9); i < m; i++) this.addPed(); for (let i = 0, m = Math.round(nc * .88); i < m; i++) this.addCar(); }
   // metro: people gather around downtown and the objectives of every centre, the countryside is quiet
   life(x, z) { let v = .05 + 1.3 * Math.exp(-(x * x + z * z) / 1.6e6); for (const o of this.c.world.city.objectives) { const d = (x - o.x) ** 2 + (z - o.z) ** 2; if (d < 1e6) v += (o.w || .5) * .9 * Math.exp(-d / 1.8e5); } return v; }

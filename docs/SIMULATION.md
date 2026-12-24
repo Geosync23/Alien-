@@ -470,6 +470,11 @@ This does not exist yet. The structure allows it, and the following is a suggest
 
 
 ## 7. Performance
+**Compiled code and long ticks (release 4).** Most spikes were not extra work. The browser compiles the hot functions for the branches and object layouts it has seen, and throws the result away when a new one appears; that happened 398 times in the first 2000 ticks of a mega battle. Two measures, neither changes a result (same unit hash for the same seed with a frozen clock):
+- `rehearse.js`: after sending `ready`, the worker fights a small throwaway battle (seed 3, 15 % units, 1200 ticks, scripted so that every weapon and craft appears), one step per message round; ticks and commands go first. It has its own `World` and copies of `terrain.h` and `mask.kind`, the only city arrays a battle changes, and swaps the state of the shared generator in `units.js` around every step. It needs about 100 MB until it ends and is skipped when `navigator.deviceMemory` is below 4. **A new weapon or craft belongs in its `SCRIPT`.**
+- `shared/shape.js`, `doubles(this, ...)`: declare every field in the constructor, decimals through `doubles`. A field added in mid-battle invalidates all code that touches the object.
+Any new random generator or module-level state in the simulation must be swapped in `rehearse.js` too, or the rehearsal changes the battle.
+
 **Budgets** agreed for the project: combat tick p95 of 16 ms or less at full caps, worker memory 260 MB or less on metro and 300 MB or less on mega, and no new objects per tick in hot paths.
 
 **Measured** with `test/c_cpu.mjs 1300 1 2`: q = 1, a scripted maximum battle, the last 650 ticks, on a 4-core cloud machine with Node 22 and other jobs running. Values are CPU time of the simulation thread for `Combat.tick` alone, keeping the lower of two identical runs per tick. Set-piece units, ships and building destruction are not included.

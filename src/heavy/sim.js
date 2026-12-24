@@ -1,5 +1,6 @@
 // Heavy set-piece units, simulated in the worker: colossi, strategic bombers, the fleet and artillery. Pure JS. Slot map and fields: layout.js.
 // API for Combat: targets(team) -> compact list; hitSphere(x,y,z,r) -> slot or -1; damage(slot, dmg, x, y, z); alive(slot). team 0 = human heavies, 1 = colossi.
+import { doubles } from '../shared/shape.js';
 import { EV, EXPL, SHOT, CAUSE, MSG, M, HALF, METRO, HEAVY_STRIDE, EV_STRIDE, SH, SHIP_STRIDE, MAX_SHIPS, SHIP_STATE, K } from '../shared/const.js'; import { groundHeight, surfaceHeight, maskAt } from '../shared/cityutil.js'; import { mulberry } from '../shared/rng.js';
 import { HV, HT, S0, SN, slotType, CS, EX, extOff, BS, WS, AS, HRAD, HLEN, HBEAM, HSHOT, CD } from './layout.js';
 const SEA_R = Math.max(3600, HALF * 1.25); /* the fleet reaches motherships this far away */ const PI = Math.PI, TAU = PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), slew = (a, b, m) => { const d = wrap(b - a); return a + clamp(d, -m, m); }, step = (a, b, m) => a + clamp(b - a, -m, m);
@@ -8,7 +9,7 @@ const STN = [[400, 1945], [495, 1705], [250, 1795], [235, 1625], [405, 1565], [6
 export class Heavy {
   constructor(world) { this.w = world; this.world = world; this.H = world.heavy; this.city = world.city; this.rnd = mulberry(((world.opt?.seed ?? 7) * 6151) | 5); this.hs = clamp(world.q ?? 1, .3, 1); this.t = 0; this.tick_ = 0; this.m = []; for (let i = 0; i < S0.EXT; i++) this.m.push(this._blank(i));
     this.q = { n: 0, t: new Float64Array(NQ), x: new Float32Array(NQ), y: new Float32Array(NQ), z: new Float32Array(NQ), r: new Float32Array(NQ), d: new Float32Array(NQ), k: new Uint8Array(NQ), a: new Int16Array(NQ) }; this.quakes = []; this.ripples = []; this.pend = [];
-    const T = n => ({ n: 0, slot: new Int16Array(n), x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), r: new Float32Array(n), vx: new Float32Array(n), vy: new Float32Array(n), vz: new Float32Array(n) }); this.lists = [T(32), T(4)]; this.eye = [0, 0, 0]; this.hitp = [0, 0, 0, -1]; this.ms = 0; this._graph(); }
+    const T = n => ({ n: 0, slot: new Int16Array(n), x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), r: new Float32Array(n), vx: new Float32Array(n), vy: new Float32Array(n), vz: new Float32Array(n) }); this.lists = [T(32), T(4)]; this.eye = [0, 0, 0]; this.hitp = [0, 0, 0, -1]; doubles(this, 't', 'ms', 'rx', 'rz', 'bx', 'bz', 'tx', 'tz'); this.lanes = this.xq = this.p_ = null; this._graph(); }
   _blank(i) { return { i, k: slotType(i), st: 0, t: 0, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, vx: 0, vy: 0, vz: 0, hp: 0, sh: 0, A: 0, B: 0, C: 0, D: 0, E: 0, F: 0 }; }
   R(a, b) { return a + (b - a) * this.rnd(); }
   emit(...a) { this.w.emit(...a); }

@@ -391,6 +391,12 @@ Nothing here exists yet. This is what the current design offers.
 - Reordering tall and removable houses per sector instead of globally: it would break up the far draw calls. Reasoned, not tested.
 
 ## 7. Performance
+**Drawing in pieces (release 4, `cull.js`).** Buildings are sorted in Z-order inside each sector (after the `thin` flags are set), so neighbours are neighbours in every buffer.
+- Static pages keep a box per run of about 320 quads (`Page.chunks`). `onBeforeRender` picks the runs inside the frustum of whatever camera draws, colour or shadow: the first is the draw range, the rest follow in `onAfterRender` with raw GL (one multi-draw where available). Pages from the pool are drawn whole.
+- `caster.js` keeps boxes for pieces of about 64 buildings' boxes. The far city is one mesh whose instance count is 0: three.js sets the state, then `Runs` draws each run by moving the attribute pointers. The shadow meshes per sector do the same.
+- Both callbacks must fire with the pass's own camera, and nothing may change GL state between them. Raw draws are added to `renderer.info`.
+- Static pages hold fewer than 16,384 quads because of 16-bit indices (65,535 means primitive restart).
+
 
 Budgets: a `Destruct` tick at or below 5 ms typical, and `TIER` for the renderer. On a medium phone the whole frame should stay under 1.8 million triangles, shadows included.
 

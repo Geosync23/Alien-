@@ -41,21 +41,21 @@ vec3 skyR(vec3 R, float ao){ float az=atan(R.x,R.z)*9.; float i=floor(az); float
 vec3 warmLamp(float h){ return h<.55?vec3(1.,.62,.28):h<.85?vec3(1.,.8,.55):vec3(.65,.82,1.); }`;
 export const surface = `{
  bool fall=vK>=128; int kd=vK&63; ivec2 sc=ivec2((vB&127)*8,vB>>7); vec4 P1=texelFetch(uBld,sc+ivec2(1,0),0),P2=texelFetch(uBld,sc+ivec2(2,0),0),P5=texelFetch(uBld,sc+ivec2(5,0),0); vec3 ln=normalize(vLN); if((vK&64)!=0){ ln=normalize(vec3(vLN.xz*vA.z/max(length(vLN.xz),1e-5),vLN.y).xzy); s.normal=normalize(vec3(vWN.xz*vA.z/max(length(vWN.xz),1e-5),vWN.y).xzy); } float dp=max(length(dFdx(vL)),length(dFdy(vL)))+1e-4; float dist=length(uCam-wpos); float bs=fract(P2.w); int sty=int(P2.w);
- vec2 tg=vec2(ln.z,-ln.x); float tl=length(tg); tg=tl>.01?tg/tl:vec2(1.,0.); float U=dot(vL.xz,tg)+abs(tg.x)*P1.x+abs(tg.y)*P1.y, y=vL.y; vec3 wall=P2.rgb, trim=P5.rgb; float ch=kd==23||kd==26?0.:vCh; float gn=noise2(vec2(U*.9,y*.055)+bs*50.); float bn=fbm2(vec2(U,y)*.12+bs*31.);
+ vec2 tg=vec2(ln.z,-ln.x); float tl=length(tg); tg=tl>.01?tg/tl:vec2(1.,0.); float U=dot(vL.xz,tg)+abs(tg.x)*P1.x+abs(tg.y)*P1.y, y=vL.y; vec3 wall=P2.rgb, trim=P5.rgb; float ch=kd==23||kd==26?0.:vCh; float gn=noiseL(vec2(U*.9,y*.055)+bs*50.,dp*.9); float bn=fbmL(vec2(U,y)*.12+bs*31.,dp*.12);
  float cany=mix(.42,1.,smoothstep(0.,1.,(y+4.)/(P1.w+4.))); s.ao=cany; s.rough=.85; vec2 fw=vec2(dp);
  int DL=TX_CONCRETE; vec2 DM=detailMap(vL,ln), DU=DM/3.; float DK=0.;
  if(kd==0){ // ---------- facade
   vec4 P3=texelFetch(uBld,sc+ivec2(3,0),0),P4=texelFetch(uBld,sc+ivec2(4,0),0),P6=texelFetch(uBld,sc+ivec2(6,0),0),P7=texelFetch(uBld,sc+ivec2(7,0),0); int pt0=int(P4.w+.5), pat=pt0==8||pt0==9?3:pt0==10?0:pt0; bool bare=sty==17||sty==18||sty==20||sty==21; bool blank=vA.x>.002; float len=2.*(abs(tg.x)*P1.x+abs(tg.y)*P1.y); float bw=len/max(1.,floor(len/P3.x+.5));
-  vec3 V=uCam-wpos; V/=dist; float cr=cos(texelFetch(uBld,sc,0).w), sr=sin(texelFetch(uBld,sc,0).w); vec3 Vl=vec3(V.x*cr-V.z*sr,V.y,V.x*sr+V.z*cr); float vn=max(dot(Vl,ln),.08), vt=dot(Vl.xz,tg); bool nearD=dist<170.&&!fall&&dp<.12;
+  vec3 V=uCam-wpos; V/=dist; float b0w=texelFetch(uBld,sc,0).w, cr=cos(b0w), sr=sin(b0w); vec3 Vl=vec3(V.x*cr-V.z*sr,V.y,V.x*sr+V.z*cr); float vn=max(dot(Vl,ln),.08), vt=dot(Vl.xz,tg); bool nearD=dist<170.&&!fall&&dp<.12;
   // wall material
   vec3 a=wall*(.86+.28*bn); float ro=.88;
   float DW=1.;
-  if(pat==1){ a*=.92+.16*noise2(vec2(U*.31,y*.9)); }
-  else if(pat==2){ a*=.93+.14*noise2(vec2(U,y)*.7); }
+  if(pat==1){ a*=.92+.16*noiseL(vec2(U*.31,y*.9),dp*.9); }
+  else if(pat==2){ a*=.93+.14*noiseL(vec2(U,y)*.7,dp*.7); }
   else if(pat==4){ float k=1.-smoothstep(.05,.2,dp); ro=.5; a=mix(a,vec3(.2,.09,.04),smoothstep(.62,.85,bn+gn*.3)*.7); }
   else if(pat==5){ float k=1.-smoothstep(.04,.14,dp); float f=fract(y/.2); a*=mix(1.,.72+.32*smoothstep(0.,.25,f),k); }
   else if(pat==6||pat==7){ float k=1.-smoothstep(.08,.4,dp); float m=max(lin(y/3.5,.008,dp/3.5),lin(U/3.5,.007,dp/3.5)); a*=1.-m*k*.5; a*=.9+.2*noise2(vec2(U*3.,y*3.))*k; a*=1.-.2*smoothstep(.45,.8,noise2(vec2(U*1.7,y*.05+3.))); }
-  else a*=.95+.1*noise2(vec2(U,y)*5.);
+  else a*=.95+.1*noiseL(vec2(U,y)*5.,dp*5.);
   a*=1.-.3*smoothstep(.35,.85,gn)*smoothstep(P1.z,P1.z-9.,y)*.8; a*=mix(.55,1.,smoothstep(-.2,2.6,y+bn)); // streaks, splash zone
   float top=P1.z; vec3 em=vec3(0.);
   bool shop=P5.w>.5&&y<3.9&&!blank&&!fall; bool win=!blank&&y<top+.05&&y>.0;
@@ -87,7 +87,7 @@ export const surface = `{
   if(pt0==8&&!shop&&!fall){ vec2 q=vec2(U+y*.62,U-y*.62)/10.5; float w=.03, p2=dp*1.2/10.5; float dg=max(max(lin(q.x,w,p2),lin(q.y,w,p2)),lin(y/16.94,.022,dp/16.94)); a=mix(a,trim,dg); em*=1.-dg; ro=mix(ro,.35,dg); }
   if(pt0==9&&!shop&&!fall){ float fn=lin(U/bw,.13,dp/bw), md=1.-smoothstep(1.6,1.6+dp*2.,abs(fract(y/49.+.03)*49.-1.6)); vec3 fc=trim*(.75+.25*clamp(vt*2.+.5,0.,1.)); a=mix(a,fc,fn*.95); em*=1.-fn*.95; ro=mix(ro,.4,fn); a=mix(a,vec3(.03),md*.8); em*=1.-md*.8; }
   s.albedo=a; s.rough=ro; s.emissive=em; DU=vec2(U,y); if(pat==1){ DL=TX_BRICK; DU/=1.44; } else if(pat==2){ DL=TX_STONE; DU/=3.2; } else if(pat==4){ DL=TX_CORRUGATED; DU/=2.; } else if(pat==6||pat==7){ DL=TX_CONCRETE_STAIN; DU/=7.; } else { DL=TX_PLASTER; DU/=3.; } DK=(pat==3?.35:1.)*DW; }
- else if(kd==1){ float n=fbm2(vL.xz*.35+bs*40.), n2=noise2(vL.xz*4.); vec3 a=mix(vec3(.13,.125,.12),vec3(.27,.25,.225),step(.5,hash11(bs*91.)))*(.7+.5*n)*(.92+.16*n2*smoothstep(.4,.1,dp)); a*=1.-.35*smoothstep(.62,.7,n); float k=1.-smoothstep(.1,.5,dp); a*=1.-.22*k*max(lin(vL.x/3.,.01,dp/3.),lin(vL.z/6.,.006,dp/6.)); s.albedo=a; s.ao=1.; s.rough=.95-.3*smoothstep(.66,.74,n); }
+ else if(kd==1){ float n=fbmL(vL.xz*.35+bs*40.,dp*.35), n2=dp<.4?noise2(vL.xz*4.):0.; vec3 a=mix(vec3(.13,.125,.12),vec3(.27,.25,.225),step(.5,hash11(bs*91.)))*(.7+.5*n)*(.92+.16*n2*smoothstep(.4,.1,dp)); a*=1.-.35*smoothstep(.62,.7,n); float k=1.-smoothstep(.1,.5,dp); a*=1.-.22*k*max(lin(vL.x/3.,.01,dp/3.),lin(vL.z/6.,.006,dp/6.)); s.albedo=a; s.ao=1.; s.rough=.95-.3*smoothstep(.66,.74,n); }
  else if(kd==2){ s.albedo=trim*(.8+.3*bn)*(1.-.25*gn); if(sty==7) s.albedo=wall*(.75+.4*bn)*(1.-.3*gn); s.ao=mix(cany,1.,.5)*(vA.x*255.>2.5?.45:1.); }
  else if(kd==3){ float t=vA.x; s.albedo=mix(vec3(.12,.13,.14),vec3(.5,.5,.49),t)*(.8+.3*bn); if(sty==10&&ln.y<.9&&y>P1.z) s.albedo=mix(s.albedo,.5*(.5+.5*cos(6.28*(vA.y+vec3(0.,.3,.6)))),.6); float k=1.-smoothstep(.03,.12,dp); if(ln.y>.8&&t>.35&&t<.85){ vec2 q=fract(vL.xz*.8)-.5; s.albedo*=mix(1.,.35+.65*step(.3,length(q)),k); } else if(ln.y<.5) s.albedo*=mix(1.,.65+.35*step(.35,fract(y*7.)),k*step(t,.8)); if(sty==8&&ln.y>.5) s.albedo=mix(wall*.8+.05,vec3(.22,.1,.05),smoothstep(.5,.75,fbm2(vL.xz*.2+bs*9.))*.6)*(.88+.12*sin(vL.x*9.)*(1.-smoothstep(.05,.2,dp))); s.rough=.45; s.metal=.35; s.ao=1.; }
  else if(kd==4){ vec4 P7=texelFetch(uBld,sc+ivec2(7,0),0); float k=1.-smoothstep(.05,.3,dp); float v=(ln.y>.98?vL.z:y/max(sqrt(1.-ln.y*ln.y),.2))/.24; float of=step(1.,mod(v,2.))*.5; float h=hash21(vec2(floor(U/.3+of),floor(v))); s.albedo=P7.rgb*(.75+.5*bn)*mix(1.,(.85+.3*h)*(.7+.3*smoothstep(0.,.3,fract(v))),k); s.rough=.8; s.ao=1.; }
@@ -127,7 +127,7 @@ export const surface = `{
  else if(kd==27){ int t=int(vA.x*255.+.5); vec4 P7=texelFetch(uBld,sc+ivec2(7,0),0); vec3 c=t==0?vec3(.62):t==1?vec3(.5,.05,.04):t==2?vec3(.085,.1,.05):t==3?vec3(.6,.42,.05):t==4?vec3(.05,.12,.3):t==5?vec3(.06,.062,.065):t==6?vec3(.3,.25,.16):t==7?P7.rgb+.04:vec3(.06,.16,.07); s.albedo=c*(.8+.35*bn)*(1.-.2*gn); s.rough=.65; s.ao=mix(cany,1.,.7); DK=.6; }
  if(kd==22){ vec2 g=fract(DM/vec2(2.3,2.5)+vA.y), e=abs(g-.5); float w=1.-smoothstep(0.,dp,max(e.x-.27,e.y-.31)*2.3), f=1.-smoothstep(0.,dp,max(e.x-.33,e.y-.37)*2.3); s.albedo=mix(mix(wall*.85,trim*.7,f),vec3(.03),w); s.ao=.9; ch=.25; DL=TX_CONCRETE_STAIN; DU=DM/5.; DK=1.; }
  if(kd==1){ DL=TX_GRAVEL; DU=DM/1.6; DK=.9; } else if(kd==2){ DK=.8; } else if(kd==3){ DL=sty==8?TX_CORRUGATED:TX_PANEL; DU=DM/(sty==8?2.:4.); DK=.8; } else if(kd==8){ DL=TX_PLASTER; DK=1.1; } else if(kd==9){ DK=1.25; } else if(kd==10){ DL=TX_RUBBLE; DU=DM/4.; DK=1.35; } else if(kd==15){ DL=TX_STONE; DK=.5; } else if(kd==16){ DL=TX_RUST; DK=1.; }
- detail(s,DL,DU,DK);
+ if(dp<3.5) detail(s,DL,DU,DK); /* beyond that the last mip is the average */
  if(ch>.01&&kd!=8&&kd!=9&&kd!=10){ float n=fbm2(vec2(U,y)*.45+bs*13.); float c=smoothstep(.55-ch*.75,1.05-ch*.6,n+ch*.35)*smoothstep(0.,.25,ch); s.albedo=mix(s.albedo,vec3(.022,.02,.018),c*.93); s.emissive*=1.-c*.95; s.rough=mix(s.rough,1.,c); }
  { float age=uClk-vHot.x; float ht=(vHot.x>0.&&age>=0.)?exp(-age*.1):0.; if(vHot.y>1.5) ht=1.5*exp(-age*.8); float lv=kd==10?.7:ch; if(ht>.01&&lv>.5&&(kd==8||kd==9||kd==10||kd==16||vHot.y>1.5)){ vec2 q=wpos.xz+vec2(wpos.y*.83,-wpos.y*.57); float n1=noise2(q*.37+bs*9.), n2=noise2(q*5.), n3=noise2(q*17.); float pt=smoothstep(.7,.92,n1+(lv-.7)*.25); float coal=smoothstep(.62,.95,n2*.6+n3*.45); s.emissive+=vec3(3.,.55,.06)*pt*coal*ht*(.7+.3*sin(uTime*5.+wpos.x*3.))+vec3(.12,.022,.004)*pt*ht; } }
  if(fall){ s.albedo=mix(s.albedo,vec3(.2,.18,.16),.2)*(kd==9||kd==8?.7:1.); }}`;

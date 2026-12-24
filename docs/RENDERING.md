@@ -18,6 +18,7 @@ Statements marked *(unverified)* have not been confirmed on a real device. Almos
 | `src/render/lights.js` | Splat map for transient lights that miss the per-pixel list | `LightMap` |
 | `src/render/noise.js` | White-noise texture and baked cloud texture | `noiseTexture`, `bakeClouds` |
 | `src/render/pipeline.js` | Shadow cascades, HDR target, bloom, light shafts, final pass and grade | `ShadowPass`, `Post` |
+| `src/render/softfx.js` | Smoke, fire and dust at half or a third size in heavy moments, composite by depth | `SoftFX` |
 | `src/render/sky.js` | Sky dome with clouds, sun, stars | `createSky` |
 | `src/render/governor.js` | Automatic quality steps | `Governor` |
 | `src/render/presets.js` | Time-of-day presets for test pages | `PRESETS`, `applyPreset` |
@@ -92,6 +93,14 @@ HDR target, then a brightness threshold, a downsample chain (5 levels, 6 on high
 
 The HDR target is R11F_G11F_B10F where the driver supports it, except on ultra (RGBA16F). It is allocated at full size. `E.dprScale` only changes the viewport inside it, so changing resolution never reallocates.
 
+### Smoke at reduced size (`softfx.js`)
+`env.fill` (FX, every frame) estimates how many full-screen layers of smoke and fire are in view, including smoke hidden by buildings. Above `quality.soft` the frame is drawn in four steps: opaque world into `main` with its depth kept; nearest and farthest depth in a checkerboard plus all soft effects into a half-size RGBA16F target with ordinary depth testing; a composite that picks the small texels lying at the pixel's own depth; thin and bright effects at full size over it. Above twice the threshold (a nuke's dust blanket: 25 layers on average, over 100 at worst) the small target is a third of the size, but only on `min` and `vlow` or while the governor reports late frames (`env.late`), because it is visibly softer. Below 55 % of the threshold for two seconds it returns to the single pass.
+- Which material goes where: the name lists `SOFT` and `FINE` at the top of the file. `fx-puffs` is in both; the uniform `uPart` splits it. A new smoke-like effect needs its name in `SOFT`, a thin one in `FINE`, otherwise it is drawn with the opaque pass and smoke covers it.
+- Effects taking part must be direct children of the scene.
+- MSAA tiers resolve colour and depth first; the effects are then drawn on the resolved picture.
+- The composite may not have `main`'s depth attached while reading it (WebGL feedback rule), hence the extra framebuffers in `_views`, which use a three.js r188 internal (`__useDefaultFramebuffer`). Check them after a three.js upgrade.
+- Test switch: `G.E.post.soft.force = 1` always half, `3` always a third, `-1` never, `0` automatic. `test/h_gpu.mjs` compares them in one page.
+
 ### Warm-up
 `E.warmup()` compiles all materials and their shadow variants; `main.js` waits at most 15 s. `E.prime(progress)` then draws every object once, reduced to one instance and at most three indices or vertices, into a tiny target. This uploads buffers and makes the driver build its real pipelines, so the first explosion or turn does not hitch. It stops after 9 s and the app starts anyway.
 
@@ -145,6 +154,7 @@ A part is `new X(ctx, city, caps)`, or a class with a static async `create(ctx, 
 **Helpers available in `surface` and `fragmentPars`:**
 | Function | Result |
 |---|---|
+| `noiseL(p, f)`, `fbmL(p, f)` | same as `noise2`, `fbm2`, but octaves finer than the pixel (`f` = units of `p` per pixel) become their average. Use them for anything seen from afar: fewer reads and no flicker |
 | `noise2(vec2)`, `fbm2(vec2)` | value noise; in fragment shaders one texture read per octave (fbm = 4) |
 | `hash11`, `hash21`, `hash33` | arithmetic hashes |
 | `detail`, `detailTri`, `detailUV`, `detailUV2`, `detailMap`, `detailMix`, `detailApply`, `detailBump` | texture library, see below |
@@ -208,6 +218,8 @@ Transparent effects use a plain `ShaderMaterial` and include `FOG_GLSL`, which g
 ## 4. Tuning knobs
 
 ### Quality tiers (`QUALITY` in `env.js`)
+`min` and `vlow` share the low tier and add: `lite` 2 and 1 (define `LITE` in every world material: two noise octaves, reflections without clouds and skyline, one shadow tap, two instead of four steps for distant sun shadow, one detail read; 2 also drops detail bumps), `dpr` 0.85 and 1.0 with `out` 1.2 and 1.3 (canvas finer than the picture; the final pass upscales with clean edges; `env.pxK` is the ratio, use it when converting canvas pixels to picture pixels), shadow maps 768 and 1024 refreshed 2 and 1 frames later, lights 2 and 3, a coarser nuke cloud, `lod` 0.5 and 0.72. `soft` and `dyn` exist on every tier.
+
 | Field | low | med | high | ultra | Effect |
 |---|---|---|---|---|---|
 | `units` | 0.4 | 0.65 | 1 | 1.5 | army size multiplier passed to the simulation. Affects worker time too |
@@ -237,7 +249,9 @@ Med has a higher `dpr` limit than high because it has no MSAA. Tier **names** ar
 | 9 | scale .6 | scale 0.6, 2 lights, particles 0.4 |
 | 10 | scale .5 | scale 0.5, particles 0.35 |
 
-It judges the 75th percentile of 40 frames (24 when targeting 30). Above 1.22 times the budget it steps down one level, above 1.9 times two levels. At 60 it never goes past level 8, and when the main thread is the bottleneck it stops at 5; from there it switches to a steady 30 and gives 4 levels back. It steps up after 6 good seconds, doubling that wait (up to 240 s) when a step up did not hold.
+**Burst scale.** On top of the levels, `Governor.burst` reacts within about four frames to missed refreshes by lowering the render scale (`dyn`, down to `quality.dyn`, 0.7 by default) and gives it back in steps of 0.04 after about a second. A step up that fails sets a ceiling that lasts longer each time. If the scale stays below 0.9 for four seconds, the level goes down by one (up to level 5) so that sharpness can return. `E.dprScale` is level scale times burst scale. Nothing happens when the main thread is the bottleneck. Model test: `node test/h_gov.mjs`.
+
+The slow part: it judges the 75th percentile of 40 frames (24 when targeting 30). Above 1.22 times the budget it steps down one level, above 1.9 times two levels. At 60 it never goes past level 8, and when the main thread is the bottleneck it stops at 5; from there it switches to a steady 30 and gives 4 levels back. It steps up after 6 good seconds, doubling that wait (up to 240 s) when a step up did not hold.
 
 ### Look
 | Knob | Where | Now | Effect and range |
@@ -279,7 +293,7 @@ It judges the 75th percentile of 40 frames (24 when targeting 30). Above 1.22 ti
 1. Prefer adding a term to the `final` shader; a new pass costs a full read and write of the target.
 2. Read the scene only through `T(uv)`. It clamps to the active viewport and returns a compressed colour (`c/(1+max)`), undone later by the `c/=max(...)` line.
 3. For blurs, reuse a level in `Post.levels`. For a new pass use `M(...)`, create its target in `setSize`, free it in `dispose`.
-4. Never sample scene depth; it is discarded.
+4. Scene depth exists only while smoke is drawn at reduced size (`SoftFX.on`); otherwise it is discarded. Do not rely on it.
 5. Add a uniform the governor can switch, and set it in `Governor.set`.
 
 ### Change the time of day or the grade

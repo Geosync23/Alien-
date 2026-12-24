@@ -1,9 +1,11 @@
 // Unit store shared by all combat modules: SoA arrays over the whole snapshot slot space, allocation, spatial hashes,
 // delayed damage queue, area damage, danger heat. No per-tick allocation.
+import { doubles } from '../shared/shape.js';
 import { K, KIND_COUNT, TEAM, IS_AIR, EV, EXPL, CAUSE, SHOT, STRIDE, FL, HALF, WORLD, M, TICK, blastRadius } from '../shared/const.js';
 import { maskAt, groundHeight } from '../shared/cityutil.js';
 let seed = 123456789 | 0;
 export function srnd(s) { seed = (s | 0) || 1; }
+export const seedState = () => seed, setSeedState = s => { seed = s; };
 export function rnd() { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) * 2.3283064365386963e-10; }
 export const rr = (a, b) => a + (b - a) * rnd();
 //                         AF   GUN   DROP  JET  HELI  MSL ATRP WALK HOV  HTRP TANK APC  AA   PED CAR  TRNS CARGO TRUCK POD
@@ -30,7 +32,7 @@ export class Units {
     this.qh = new Int32Array(QB).fill(-1); this.qn = new Int32Array(QN); this.qf = 0; for (let i = 0; i < QN; i++) this.qn[i] = i + 1 < QN ? i + 1 : -1;
     this.qt = new Int32Array(QN); this.qg = new Uint16Array(QN); this.qk = new Uint8Array(QN); this.qx = new Float32Array(QN); this.qy = new Float32Array(QN); this.qz = new Float32Array(QN); this.qd = new Float32Array(QN); this.qr = new Float32Array(QN); this.qa = new Float32Array(QN); this.qb = new Float32Array(QN); this.qc = new Float32Array(QN);
     this.tick = 0; this.heat = new Float32Array(HN * HN); this.waves = []; this.shotN = 0; this.boomN = 0; this.chipN = 0; this.deathN = 0; this.craterN = 0; this.sparkN = 0; this.missN = 0; this.shieldN = 0;
-    this.onKill = null; // set by Combat
+    this.onKill = null; doubles(this, 'chipN', 'craterN'); // onKill: set by Combat
   }
   begin() { this.tick++; this.shotN = this.boomN = this.deathN = this.sparkN = this.missN = this.shieldN = 0; this.chipN = Math.max(0, this.chipN - 1.3); if (this.craterN > 0) this.craterN -= .05;
     if (this.tick % 10 === 0) { const h = this.heat; for (let i = 0; i < h.length; i++) h[i] = h[i] < .02 ? 0 : h[i] * .955; } }

@@ -7,14 +7,16 @@ import { noiseTexture } from './noise.js';
 export const PRESETS_ORDER = ['min', 'vlow', 'low', 'med', 'high', 'ultra'];
 export const ARMY = { small: .25, standard: .4, large: .65, huge: 1, extreme: 1.5 };
 export const QUALITY = {
-  min:   { name: 'low',   units: .4, dpr: .75, shadow: 512,  lights: 2, particles: 6000,  debris: 700,  props: .25, bloom: true, msaa: 0, lod: .5 },
-  vlow:  { name: 'low',   units: .4, dpr: .95, shadow: 1024, lights: 3, particles: 9000,  debris: 1000, props: .35, bloom: true, msaa: 0, lod: .72 },
-  low:   { name: 'low',   units: .4, dpr: 1.15,  shadow: 1024, lights: 4, particles: 12000, debris: 1500, props: .45, bloom: true, msaa: 0 },
+  min:   { name: 'low',   lite: 2, soft: 5, dyn: .85, units: .4, dpr: .85, out: 1.2, shadow: 768,  lights: 2, particles: 6000,  debris: 700,  props: .25, bloom: true, msaa: 0, lod: .5 },
+  vlow:  { name: 'low',   lite: 1, soft: 8, dyn: .8, units: .4, dpr: 1, out: 1.3, shadow: 1024, lights: 3, particles: 9000,  debris: 1000, props: .35, bloom: true, msaa: 0, lod: .72 },
+  low:   { name: 'low',   soft: 12, units: .4, dpr: 1.15,  shadow: 1024, lights: 4, particles: 12000, debris: 1500, props: .45, bloom: true, msaa: 0 },
   med:   { name: 'med',   units: .65, dpr: 1.7, shadow: 2048, lights: 6, particles: 24000, debris: 3000, props: .75, bloom: true, msaa: 0 },
   high:  { name: 'high',  units: 1.,  dpr: 1.6,  shadow: 2048, lights: 8, particles: 48000, debris: 6000, props: 1, bloom: true, msaa: 4 },
   ultra: { name: 'ultra', units: 1.5, dpr: 2.0,  shadow: 4096, lights: 8, particles: 90000, debris: 12000, props: 1, bloom: true, msaa: 4 },
 };
 for (const k in QUALITY) { QUALITY[k].id = k; QUALITY[k].lod ??= 1; } // lod: extra multiplier on detail distances
+// lite: cheaper material shaders, compiled in (1 or 2, see LITE in material.js); out: pixel ratio of the canvas when it is finer than the picture (the final pass upscales with clean edges);
+// soft: value of env.fill from which smoke is drawn at half size (softfx.js); fill counts smoke hidden behind buildings too, 16 is about 2.5 visible layers; dyn: lowest burst render scale of the governor
 export const NLIGHT = 8, NSHIP = 3, NSHOCK = 4, NDET = 20;
 export function createEnv(quality) {
   const white = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); white.needsUpdate = true;
@@ -40,6 +42,7 @@ export function createEnv(quality) {
     uLightN: { value: 0 }, uLightMap: { value: white }, uLightMapXf: { value: new THREE.Vector4(0, 0, 1, 0) }, // centre xz, 1/width, on
     uPix: { value: .001 },                                                 // world size of a pixel per metre of distance
     uFx: { value: new THREE.Vector4(1, 1, 0, 0) },                         // x glossy skyline/cloud reflections, y soft shadow filter: governor switches
+    uPart: { value: 0 }, /* 0 all particles, 1 only smoke, 2 only sparks and flashes: see softfx.js */
     uWave: { value: new THREE.Vector4(0, 0, -1, 0) }, // blast front: x, z, radius(-1 none), intensity
   };
   const env = { u, quality, white, _l: [],
@@ -49,7 +52,7 @@ export function createEnv(quality) {
       const N = Math.min(quality.lights, this.lightMax ?? 99); this.nReal = Math.min(N, L.length); u.uLightN.value = this.nReal; for (let i = 0; i < NLIGHT; i++) { const l = i < N && L[i]; if (l) { u.uLightPos.value[i].set(l.x, l.y, l.z, l.radius); u.uLightCol.value[i].set(l.r * l.k, l.g * l.k, l.b * l.k); } else { u.uLightPos.value[i].set(0, -1e4, 0, 1); u.uLightCol.value[i].set(0, 0, 0); } } },
     // screen-space refraction shock: an expanding pressure shell at a world position. radius = final radius m, strength 0..2, life s. kind 1 = ground blast ring (uses blastRadius timing)
     shocks: [], addShock(x, y, z, radius, strength = 1, life = .6, kind = 0) { if (this.shocks.length > 40) this.shocks.shift(); this.shocks.push({ x, y, z, radius, strength, life, kind, t: 0 }); },
-    smokeTarget: 0, smoke: 0, // 0..1 smoke-filled city; the CityField drives it from destruction unless env.smokeAuto === false
+    fill: 0, /* full-screen layers of smoke and fire in view, estimated by FX every frame */ smokeTarget: 0, smoke: 0, // 0..1 smoke-filled city; the CityField drives it from destruction unless env.smokeAuto === false
     lod: { particles: 1 }, // governor hints for FX
     exposure: 1, // eye adaptation, driven by engine.js
     // once per frame: derived uniforms (clouds, smoke). Works with any preset main.js writes into u.

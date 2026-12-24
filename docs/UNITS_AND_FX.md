@@ -21,6 +21,13 @@ The shared data contract is `src/shared/const.js` (snapshot layout, flags, event
 | `src/fx/terrainTex.js` | Terrain heights as a texture that vertex shaders can read | `terrainTex`, `terrGLSL` |
 | `test/D_units.js`, `test/D_fx.js`, `test/D_live.js` | Test pages, see section 8 | |
 
+
+**Fill-rate rules of the particle shaders (release 4).** Read before editing `PFRAG` or adding an effect:
+- A puff quad is trimmed to the box that can still be opaque at its age (`uBox`, measured from the puff atlas at load in `tex.js`). The box follows the erosion formula in `PFRAG`: `dn * (.62 + .72 * noise) > .62 * age`. If you change those numbers, change `.4627` in `boxes()` and `.746` in `PFRAG`.
+- Fog is computed per vertex (`vF`: colour and amount). Do not call `fogAt` in the fragment shader of small particles.
+- In heavy moments smoke is drawn at reduced size, see `docs/RENDERING.md`, `softfx.js`. `uPart` in `fx-puffs` selects smoke or sparks, `uBias` keeps the billows crisp.
+- `FX._fill` estimates the smoke layers in view (`env.fill`) from every fifth particle.
+
 ## 2. How it works
 
 ### 2.1 Conventions
@@ -317,6 +324,8 @@ Change `particles` and `debris` in `QUALITY`. To shift the balance between pools
 - A simple ring for the pools: after the first wrap the whole pool was drawn forever, even for a handful of live sparks.
 
 ## 7. Performance
+**Release 4.** The nearest soldiers cast the shadow of the middle model (`S.L.sh`, seen only by shadow cameras). Near and middle lists are sorted nearest first (`_sort`), so hidden units are rejected by depth. Pixel sizes divide the canvas height by `env.pxK`, because the canvas can be finer than the picture. The mothership hull is drawn only when a ship's bounding sphere is on screen. `quality.lod` below 1 (`min`, `vlow`) pulls the simple models closer; it never removes a unit.
+
 
 Budgets: at most 60 draw calls for this subsystem, 3 ms for `onSnapshot`, 1 ms for `update`. Whole scene on med: 1.8M triangles including shadows.
 

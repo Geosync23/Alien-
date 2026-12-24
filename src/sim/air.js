@@ -1,5 +1,6 @@
 // Air war: squadrons follow a "guide" that flies curves; members ride the guide's trail (ribbons, V formations, helical murmurations),
 // peel off into individual dogfights (pursue / evade / extend / rejoin), strafe, raze and attack motherships.
+import { doubles } from '../shared/shape.js';
 import { K, METRO, IS_AIR, EV, EXPL, CAUSE, SHOT, STRIDE, FL, HALF, M, SH, SHIP_STATE, SHIP_STRIDE, MAX_SHIPS } from '../shared/const.js';
 import { maskAt } from '../shared/cityutil.js';
 import { rnd, rr, AN, AY, HN, HC } from './units.js'; import { Scramble, TAXI, DASH } from './scramble.js';
@@ -21,7 +22,7 @@ export class Air {
     this.iy = F(SQ); this.id = F(SQ); /* ingress: start height and distance */ this.idep = new Array(SQ).fill(null); this.sfree = new Int16Array(SQ); this.nsf = SQ; for (let i = 0; i < SQ; i++) this.sfree[i] = SQ - 1 - i; this.hi = 0;
     this.launch = []; // {sq, left, ship, ang, t, dt, k}
     this.px = 0; this.py = 0; this.pz = 0; this.mLaunch = 0; this.razeN = 0; this.launching = 0; this.sites = null; this.cruise = [];
-    this.sx = 0; this.sy = 0; this.sz = 0; this.scr = new Scramble(this);
+    doubles(this, 'sx', 'sy', 'sz', 'px', 'py', 'pz', 'lx', 'ly', 'lz'); this.off1 = 0; this.shipAny = false; this.busy = false; this.sub0 = 0; this.scr = new Scramble(this);
   }
   // ---------- ships ----------
   shipOK(i) { const s = this.w.ships, st = s[i * SHIP_STRIDE]; return st >= SHIP_STATE.ARRIVING && st <= SHIP_STATE.FIRING; }

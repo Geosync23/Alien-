@@ -1,4 +1,5 @@
 // Sim-side authority over every building cell and bridge/viaduct segment. Pure JS, runs in the sim worker.
+import { doubles } from '../shared/shape.js';
 import { CW, CH, HALF, WORLD, METRO, MASK_N, EV, EV_MAX, CAUSE, STYLE, SEG, M, blastRadius } from '../shared/const.js';
 import { groundHeight, surfaceHeight } from '../shared/cityutil.js';
 import { EventBuffer } from '../shared/emit.js'; import { mulberry } from '../shared/rng.js';
@@ -21,7 +22,7 @@ function rehearse(city, limit) {
 export class Destruct {
   constructor(world) {
     this.world = world; const city = this.city = world.city, B = city.buildings, n = B.count; this.rng = mulberry(((world.opt?.seed ?? 7) * 104729) | 0); this.emit = world.emit;
-    this.hit = { b: -1, cell: -1, seg: -1, x: 0, y: 0, z: 0, t: 1 }; this.navDirty = []; this.time = 0;
+    this.hit = { b: -1, cell: -1, seg: -1, x: 0, y: 0, z: 0, t: 1 }; this.navDirty = []; doubles(this, 'time', '_dl'); this._c = 0;
     // --- cells
     this.off = new Uint32Array(n + 1); this.cos = new Float32Array(n); this.sin = new Float32Array(n); this.rad = new Float32Array(n); this.alive = new Uint32Array(n); this.orig = new Uint32Array(n);
     const occ = []; let total = 0; for (let b = 0; b < n; b++) { const o = buildMassing(B, b); occ.push(o); this.off[b] = total; total += o.length; this.cos[b] = Math.cos(B.rot[b]); this.sin[b] = Math.sin(B.rot[b]); this.rad[b] = Math.hypot(B.nx[b], B.nz[b]) * CW / 2; } this.off[n] = total;

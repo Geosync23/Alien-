@@ -1,19 +1,29 @@
+import { setPlanes, outside, boxOf, grow } from './cull.js';
 // Quad memory. Static pages hold one map sector each (exact size); dynamic pages are pooled, take any building near them and reuse freed space.
 // Every GPU upload goes through a FIFO of small operations with a byte cap per frame:
 //   WRITE new quads (hidden: their generation bit does not match yet) -> FLIP the building's generation in uDyn -> ZERO and free the old quads.
 // So the old mesh stays up until the new one is completely on the GPU, and the swap is one texel.
 export const QB = 64; // bytes per quad (4 vertices of 16 bytes)
 const WRITE = 0, FLIP = 1, ZERO = 2, SLICE = 1024;
+// Chunks: a static page knows the box of every few hundred quads (buildings are stored in Z-order, so these boxes are compact). In every pass, colour and shadow, only the runs of chunks inside that
+// camera's frustum are drawn: the first run as the mesh's draw range, the others right after it with the same GL state (one multi-draw where the browser has it).
+const CHQ = 320, RUNS = 24, rs = new Int32Array(RUNS), rc = new Int32Array(RUNS); let rn = 0, md; // runs of the draw in progress
+
 export class Page {
   constructor(R, cap, sphere) {
     const T = R.THREE; this.cap = cap; this.free = [[0, cap]]; this.used = 0; this.hi = 0; this.dead = false; this.fresh = true; this.sphere = sphere; this.warm = false; this.near = null;
-    this.p = new Int16Array(cap * 16); this.a = new Uint8Array(cap * 32); this.pb = new T.InterleavedBuffer(this.p, 4); this.ab = new T.InterleavedBuffer(this.a, 8);
+    this.ch = null; this.p = new Int16Array(cap * 16); this.a = new Uint8Array(cap * 32); this.pb = new T.InterleavedBuffer(this.p, 4); this.ab = new T.InterleavedBuffer(this.a, 8);
     for (const b of [this.pb, this.ab]) { b.setUsage(T.DynamicDrawUsage); b.onUpload(() => { this.fresh = false; b.updateRanges.length = 0; }); }
-    const g = this.geo = new T.BufferGeometry(); g.setAttribute('aP', new T.InterleavedBufferAttribute(this.pb, 4, 0)); g.setAttribute('aN', new T.InterleavedBufferAttribute(this.ab, 4, 0)); g.setAttribute('aD', new T.InterleavedBufferAttribute(this.ab, 4, 4)); g.setIndex(R.index); g.setDrawRange(0, 0); g.boundingSphere = sphere;
+    const g = this.geo = new T.BufferGeometry(); g.setAttribute('aP', new T.InterleavedBufferAttribute(this.pb, 4, 0)); g.setAttribute('aN', new T.InterleavedBufferAttribute(this.ab, 4, 0)); g.setAttribute('aD', new T.InterleavedBufferAttribute(this.ab, 4, 4)); g.setIndex(cap < 16384 ? R.index16 : R.index); g.setDrawRange(0, 0); g.boundingSphere = sphere;
     const m = this.mesh = new T.Mesh(g, R.mat); m.matrixAutoUpdate = false; m.visible = false; R.group.add(m);
     // a page that is off screen still has to receive its uploads: it is submitted with an empty draw range
-    m.onBeforeRender = (r, s, cam) => { if (!this.warm) return; R.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); g.drawRange.count = R.fr.setFromProjectionMatrix(R.pv).intersectsSphere(sphere) ? this.hi * 6 : 0; };
+    m.onBeforeRender = (r, s, cam) => { if (this.ch) { this.runs(cam); if (rn) g.setDrawRange(rs[0] * 6, rc[0] * 6); else g.setDrawRange(0, 0); return; } if (!this.warm) return; R.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); g.drawRange.count = R.fr.setFromProjectionMatrix(R.pv).intersectsSphere(sphere) ? this.hi * 6 : 0; };
+    m.onAfterRender = r => { if (!this.ch) return; if (rn > 1) { const gl = r.getContext(), I = r.info.render, T = g.index.array.BYTES_PER_ELEMENT, ty = T === 2 ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT; if (md === undefined) md = gl.getExtension('WEBGL_multi_draw') || null; for (let i = 1; i < rn; i++) { I.triangles += rc[i] * 2; rs[i] *= 6 * T; rc[i] *= 6; } if (md) md.multiDrawElementsWEBGL(gl.TRIANGLES, rc, 1, ty, rs, 1, rn - 1); else for (let i = 1; i < rn; i++) gl.drawElements(gl.TRIANGLES, rc[i], ty, rs[i]); } rn = 0; g.setDrawRange(0, this.hi * 6); };
   }
+  // boxes from the page's building list [b, first quad, quads]; also gives the page its own bounding sphere
+  chunks(R) { const L = this.list, C = [], N = () => [1e9, 1e9, 1e9, -1e9, -1e9, -1e9], A = N(), q = N(); let c = null; for (let i = 0; i < L.length; i += 3) { boxOf(R, L[i], q); if (!c || c[7] >= CHQ) C.push(c = [...N(), L[i + 1], 0]); c[7] = L[i + 1] + L[i + 2] - c[6]; grow(c, q); grow(A, q); }
+    if (!C.length) return; const sp = this.sphere = this.geo.boundingSphere = new R.THREE.Sphere(); sp.center.set((A[0] + A[3]) / 2, (A[1] + A[4]) / 2, (A[2] + A[5]) / 2); sp.radius = Math.hypot(A[3] - A[0], A[4] - A[1], A[5] - A[2]) / 2; this.ch = Float32Array.from(C.flat()); }
+  runs(cam) { setPlanes(cam); const D = this.ch; rn = 0; let end = -1; for (let o = 0; o < D.length; o += 8) { if (outside(D, o)) continue; const s = D[o + 6], n = D[o + 7]; if (rn && (s - end < 96 || rn === RUNS)) rc[rn - 1] = s + n - rs[rn - 1]; else { rs[rn] = s; rc[rn++] = n; } end = s + n; } }
   fit(n) { for (const f of this.free) if (f[1] >= n) return true; return false; }
   alloc(n) { const f = this.free; for (let i = 0; i < f.length; i++) if (f[i][1] >= n) { const s = f[i][0]; f[i][0] += n; f[i][1] -= n; if (!f[i][1]) f.splice(i, 1); this.used += n; if (s + n > this.hi) this.setHi(s + n); return s; } return -1; }
   setHi(h) { this.hi = h; this.geo.setDrawRange(0, h * 6); }

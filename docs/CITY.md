@@ -274,6 +274,9 @@ Edit `BASES` (mega coordinates also serve capital). Main roads lead round the ne
 - A quantised copy of the props: reading `city.props` directly is smaller and simpler.
 
 ## 7. Performance
+**Props (release 4).** `ModelSet.group` chooses the vertex layout of each batch: quads (default, one shared index pattern), plain triangles, or one index list shared by models built alike (far trees). A damaged prop is patched in the draw buffers (`_patch`, with `runs` = chunk, first instance, count per model) instead of refilling all batches; more than 700 changes at once or 1500 vanished props trigger a refill. `PropRenderer.set` takes the **slot** `k` (first argument of the `each` callback), not the index in `city.props`. In shadow passes `Batch._shadowRuns` draws only the chunks inside the shadow map.
+**Highway traffic.** `Spans._bins` cuts a line into stretches of about 200 m; cars in stretches that are off screen, or out of reach of a blast, are skipped before their position is computed. Stretches with a broken deck are always looked at, because cars have to fall there.
+
 Budgets on a mid-range phone: 1.8 M triangles and 260 draws per frame, 180 MB of typed arrays on the page, 60 MB raw city, 15 MB download.
 
 Measured on mega, `quality=med`, 640x360, software rendering, 8 s into an automatic battle, whole game:

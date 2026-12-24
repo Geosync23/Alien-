@@ -43,11 +43,19 @@ uniform highp sampler2DArray uDetTex; uniform float uDetOn; uniform vec4 uDetLo[
 struct Detail{ vec3 alb; vec2 n; float rough; float tone; vec2 uv; };
 Detail e_det(int l, vec4 t, vec2 uv){ vec4 lo=uDetLo[l], hi=uDetHi[l]; float m=lo.w; vec3 a=t.r<m?mix(lo.rgb,vec3(1.),t.r/m):mix(vec3(1.),hi.rgb,(t.r-m)/(1.-m)); return Detail(a,(t.gb-.5)*2.,t.a-.5,t.r,uv); }
 Detail detailUV(int l, vec2 uv){ if(uDetOn<.5) return Detail(vec3(1.),vec2(0.),0.,.5,uv); return e_det(l,texture(uDetTex,vec3(uv,float(l))),uv); }
+#ifdef LITE
+Detail detailUV2(int l, vec2 uv){ return detailUV(l,uv*.77); }
+#else
 Detail detailUV2(int l, vec2 uv){ if(uDetOn<.5) return Detail(vec3(1.),vec2(0.),0.,.5,uv); vec4 a=texture(uDetTex,vec3(uv,float(l))),b=texture(uDetTex,vec3(uv.x*.2717-uv.y*.1131+.37,uv.x*.1131+uv.y*.2717+.71,float(l))); a.rgb+=(b.rgb-vec3(uDetLo[l].w,.5,.5))*vec3(.55,.4,.4); a.r=clamp(a.r,0.,1.); return e_det(l,a,uv); }
+#endif
 vec2 detailMap(vec3 p, vec3 n){ vec3 a=abs(n); return a.y>max(a.x,a.z)?p.xz:a.x>a.z?p.zy:p.xy; }
 Detail detailMix(Detail a, Detail b, float t){ return Detail(mix(a.alb,b.alb,t),mix(a.n,b.n,t),mix(a.rough,b.rough,t),mix(a.tone,b.tone,t),a.uv); }
 void detailBump(inout Surface s, vec2 uv, vec2 g){ vec3 N=s.normal,p1=dFdx(vWP),p2=dFdy(vWP); vec2 u1=dFdx(uv),u2=dFdy(uv); vec3 a=cross(p2,N),b=cross(N,p1); vec3 T=a*u1.x+b*u2.x,B=a*u1.y+b*u2.y; float m=max(dot(T,T),dot(B,B)); if(m>1e-20) s.normal=normalize(N-(T*g.x+B*g.y)*inversesqrt(m)*(dot(p1,cross(p2,N))<0.?-1.:1.)); }
-void detailApply(inout Surface s, Detail d, float k){ if(uDetOn<.5) return; s.albedo*=mix(vec3(1.),d.alb,k); s.rough=clamp(s.rough+d.rough*k,.04,1.); if(dot(d.n,d.n)>1e-4) detailBump(s,d.uv,d.n*k); }
+void detailApply(inout Surface s, Detail d, float k){ if(uDetOn<.5) return; s.albedo*=mix(vec3(1.),d.alb,k); s.rough=clamp(s.rough+d.rough*k,.04,1.); 
+#if !defined(LITE) || LITE < 2
+ if(dot(d.n,d.n)>1e-4) detailBump(s,d.uv,d.n*k);
+#endif
+}
 void detail(inout Surface s, int l, vec2 uv, float k){ detailApply(s,detailUV(l,uv),k); }
 void detailTri(inout Surface s, int l, vec3 p, vec3 n, float metres, float k){ float m=metres>0.?metres:uDetHi[l].w; detailApply(s,detailUV(l,detailMap(p,n)/m),k); }
 `;

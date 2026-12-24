@@ -1,4 +1,5 @@
 // Sim root. Runs in a worker (or inline as fallback). No THREE / DOM anywhere under src/sim, src/structures/destruct.js, src/city/gen.js.
+import { doubles } from '../shared/shape.js';
 import { STRIDE, TICK, MAX_SHIPS, SHIP_STRIDE, MAX_HEAVY, HEAVY_STRIDE, EV, EV_STRIDE, scaledCaps, slotRanges, KIND_COUNT } from '../shared/const.js';
 import { EventBuffer } from '../shared/emit.js'; import { applyCrater } from '../shared/cityutil.js'; import { unpack } from '../shared/pack.js'; import { mulberry } from '../shared/rng.js';
 import { generateCity } from '../city/gen.js'; import { Destruct } from '../structures/destruct.js'; import { Combat } from './combat.js'; import { Ships } from './ships.js'; import { Heavy } from '../heavy/sim.js'; import { LandmarkFall } from '../landmarks/fall.js'; import { Defense } from './defense.js'; import { Director } from './director.js';
@@ -6,7 +7,7 @@ const tryUnpack = b => { try { return unpack(new Uint8Array(b)); } catch (e) { c
 export class World {
   constructor(o) { this.opt = o; this.q = o.units ?? 1; this.rng = mulberry((o.seed ?? 7) * 7919 + 13); this.city = o.city || (o.bin && tryUnpack(o.bin)) || generateCity(o.seed ?? 7); o.bin = null;
     this.caps = scaledCaps(this.q); this.off = slotRanges(this.caps); this.total = this.off[KIND_COUNT]; this.U = new Float32Array(this.total * STRIDE); this.ships = new Float32Array(MAX_SHIPS * SHIP_STRIDE);
-    this.cq = []; this.ops = null; this.opsNew = false; this.heavy = new Float32Array(MAX_HEAVY * HEAVY_STRIDE); this.events = new EventBuffer(); this.emit = this.events.emit.bind(this.events); this.time = 0; this.tickNo = 0; this.stats = { humans: 0, aliens: 0, air: 0, ground: 0, humanLost: 0, alienLost: 0, civ: 0, razed: 0, cellsDead: 0, ms: 0 };
+    this.cq = []; this.ops = null; this.opsNew = false; this.heavy = new Float32Array(MAX_HEAVY * HEAVY_STRIDE); this.events = new EventBuffer(); this.emit = this.events.emit.bind(this.events); doubles(this, 'time'); this.tickNo = 0; this.stats = { humans: 0, aliens: 0, air: 0, ground: 0, humanLost: 0, alienLost: 0, civ: 0, razed: 0, cellsDead: 0, ms: 0 };
     this.destruct = new Destruct(this); this.combat = new Combat(this); this.shipCtl = new Ships(this); this.heavyCtl = new Heavy(this); this.director = new Director(this); this.defense = new Defense(this); this.landmarks = new LandmarkFall(this.city); this.openCell = i => { const b = this.combat.nav.b4; b[i >> 2] &= ~(3 << ((i & 3) * 2)); }; }
   command(c) { this.cq.push(c); } // applied inside step(), so the events it emits reach the snapshot
   _command(c) { if (c.cmd === 'defense' || this.defense.on) this.defense.command(c, () => this._run(c)); else this._run(c); }

@@ -1,5 +1,6 @@
 // Ground war: companies / platoons with an anchor that follows flow fields; soldiers keep formation, deploy into a firing line on contact,
 // surge or fall back by local strength. Vehicles ride the anchor's trail as road columns and deploy abreast.
+import { doubles } from '../shared/shape.js';
 import { K, EV, EXPL, SHOT, STRIDE, FL, HALF, M } from '../shared/const.js';
 import { maskAt } from '../shared/cityutil.js'; import { HELI_LOAD, CARGO_LOAD } from './lift.js';
 import { rnd, rr, HN, GN, GM1, HP } from './units.js';
@@ -23,8 +24,8 @@ export class Ground {
     this.trail = F(GM * TH * 2); this.tp = new Int16Array(GM); this.td = F(GM); this.free = []; for (let i = GM - 1; i >= 0; i--) this.free.push(i); this.hi = 0;
     this.hp0 = HP;
     this.speed = F(U.N); this.wspd = F(U.N); this.wyaw = F(U.N); this.stuck = F(U.N); this.ty = F(U.N);
-    this.inf = [F(HN * HN), F(HN * HN)]; this.tmpI = F(HN * HN); this.strH = 0; this.strA = 0; this.fronts = []; for (let i = 0; i < 8; i++) this.fronts.push({ x: 0, z: 0, s: 0 }); this.nFront = 0; this.lz = { x: 0, z: 0 };
-    this.none = [new Field(0, 'none', true), new Field(1, 'none', true)]; this.sq = []; this.fs = 0; this.qx = this.qz = this.pi = 0;
+    this.inf = [F(HN * HN), F(HN * HN)]; this.tmpI = F(HN * HN); this.strH = 0; this.strA = 0; this.fronts = []; for (let i = 0; i < 8; i++) { const f = { x: 0, z: 0, s: 0 }; doubles(f, 'x', 'z', 's'); this.fronts.push(f); } this.nFront = 0; this.lz = { x: 0, z: 0 };
+    this.none = [new Field(0, 'none', true), new Field(1, 'none', true)]; this.sq = []; this.fs = 0; this.qx = this.qz = this.pi = 0; doubles(this, 'qx', 'qz', 'strH', 'strA'); this.fsd = null;
   }
   // field leading team T to the nearest enemy inside the window of battle slot s
   enemyField(s, T, cls) { const f = new Field(cls, 'enemy' + s + T + cls, true); f.limit = 1000; const pool = []; const put = (x, z) => { let p = pool[f.src.length]; if (!p) pool.push(p = { x: 0, z: 0 }); p.x = x; p.z = z; f.src.push(p); }; f.prep = () => { f.src.length = 0; const B = this.T.battles[s]; if (!B) return; f.cx = B.x; f.cz = B.z; for (let g = 0; g < this.hi; g++) if (this.active[g] && this.team[g] !== T && this.n[g] > 0 && this.type[g] !== GT.TRUCK && this.state[g] !== S.FORM && Math.abs(this.cx[g] - B.x) < 1100 && Math.abs(this.cz[g] - B.z) < 1100) put(this.cx[g], this.cz[g]); const H = this.HV, L = H.l[1 - T]; for (let k = 0; k < H.n[1 - T]; k++) { if (L[k] >= 4 && L[k] < 20) continue; H.pos(L[k]); put(H.x, H.z); } }; return f; }
