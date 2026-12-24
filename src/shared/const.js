@@ -2,7 +2,8 @@
 // Units are metres / seconds. Y up. yaw: forward = (sin(yaw), 0, cos(yaw)); models face +Z; same as THREE rotation.y = yaw.
 // MAP is fixed for the life of the page/worker/process, so everything below stays a plain constant (safe to bake into GLSL and typed-array sizes).
 // Page: ?map=metro or globalThis.__skyMap (set by index.html). Worker: host.js prefixes the script. Node: SKY_MAP=metro node test/x.mjs
-export const MAP = (() => { const g = globalThis; let m = g.__skyMap; if (!m && g.location?.search) m = new URLSearchParams(g.location.search).get('map'); if (!m && typeof process !== 'undefined') m = process.env?.SKY_MAP; return m === 'metro' ? 'metro' : 'classic'; })();
+const DEFAULT_MAP = 'classic'; // the lead flips this to metro once it is ready
+export const MAP = (() => { const g = globalThis; let m = g.__skyMap; if (!m && g.location?.search) m = new URLSearchParams(g.location.search).get('map'); if (!m && g.document) for (const f of [() => g.name, () => g.localStorage.skyfall]) try { m ||= JSON.parse(f() || '{}').map; } catch { } if (!m && typeof process !== 'undefined') m = process.env?.SKY_MAP; return m === 'metro' || m === 'classic' ? m : DEFAULT_MAP; })();
 export const METRO = MAP === 'metro';
 export const WORLD = METRO ? 9216 : 4096, HALF = WORLD / 2;
 export const TERRAIN_CELL = 8, TERRAIN_N = WORLD / TERRAIN_CELL + 1;   // 513 | 1153

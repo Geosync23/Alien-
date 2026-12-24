@@ -106,3 +106,4 @@ Uses sim.ops: on-screen battle/deployment/FOB markers with edge arrows, tactical
 ## Owners this round
 A city/* except rural; I city/rural/*; B structures/*; H landmarks/*; C sim/{combat,air,ground,civ,nav,units,heavies,...}.js; D units/*, fx/*; E render/*, core/engine.js, sim/host.js, heavy/* (perf + metro sweep only); G core/{camera,cinema,skyline}.js, ui.js, index.html, audio/*, new core/track.js; Lead shared/*, sim/{world,worker,ships,director}.js, main.js.
 Machine: 4 shared cores, 8 agents. One browser at a time each, about a minute per command, small screenshots, unique file names. No git commits or git checkout/stash/reset. Kill only your own processes.
+- Lead wiring available to G: handlers.map ('classic'|'metro'), handlers.setMap(name) (saves + reloads), handlers.send(cmdObject), handlers.beginSetup(), handlers.endSetup() (ends planning and starts the auto battle). C: expose `combat.setup` (bool); the director waits while it is true.
