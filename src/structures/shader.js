@@ -6,7 +6,7 @@ export const vertexPars = `uniform float uClk; uniform highp sampler2D uBld; uni
 vec3 rod(vec3 v, vec3 k, float a){ float c=cos(a), s=sin(a); return v*c+cross(k,v)*s+k*dot(k,v)*(1.-c); }`;
 // dyn texels: 0 t0,dur,mode(1 pancake 2 topple 3 burst),yFail | 1 dir.xyz (local),reach | 2 rubble rise t0,last hit t,chunk size m,ground y | 3 mesh generation shown: main, falling (parity)
 export const vertex = `
- int b=int(aP.w+.5); ivec2 sc=ivec2((b&127)*8,b>>7), dc=ivec2((b&255)*4,b>>8); vec4 B0=texelFetch(uBld,sc,0); vec4 D2=texelFetch(uDyn,dc+ivec2(2,0),0); vec3 l=aP.xyz/${POS.toFixed(1)}; vec3 ln=(aN.xyz-128.)/127.; int kd=int(aD.x+.5); bool fall=kd>=128;
+ int b=int(floor(aP.w+.5)); if(b<0) b+=65536; ivec2 sc=ivec2((b&127)*8,b>>7), dc=ivec2((b&255)*4,b>>8); vec4 B0=texelFetch(uBld,sc,0); vec4 D2=texelFetch(uDyn,dc+ivec2(2,0),0); vec3 l=aP.xyz/${POS.toFixed(1)}; vec3 ln=(aN.xyz-128.)/127.; int kd=int(aD.x+.5); bool fall=kd>=128;
  if((kd&64)==0){ vec4 D3=texelFetch(uDyn,dc+ivec2(3,0),0); if(int((fall?D3.y:D3.x)+.5)!=((kd>>5)&1)) kill=true; } kd&=31;
  vL=l; vLN=ln; vB=b; vK=fall?kd|128:kd; vA=vec3(aD.yz/255.,aD.w); vCh=aN.w/255.; vHot=vec2(D2.y,0.);
  if(fall){ vec4 D0=texelFetch(uDyn,dc,0), D1=texelFetch(uDyn,dc+ivec2(1,0),0); vec4 B1=texelFetch(uBld,sc+ivec2(1,0),0); float T=uClk-D0.x; int id=int(aN.w+.5); vCh=kd==0?.12:.5; vHot.y=1.;

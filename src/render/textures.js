@@ -28,7 +28,7 @@
    Far away the mip chain fades to neutral by itself, so do not fade by hand. Keep it to 1 or 2 calls per pixel.
    noise2() / fbm2() in fragment shaders now cost one texture read per octave rather than four hashes; use them freely.
 */
-import * as THREE from 'three';
+import * as THREE from 'three'; import { METRO } from '../shared/const.js'; import { WideField } from './wide.js';
 import { CityField } from './field.js';
 const L = [ // name, natural size m, low tone colour multiplier, high tone colour multiplier, bump
   ['ASPHALT', 3, [.55, .55, .58], [1.75, 1.7, 1.62], 1], ['ASPHALT_CRACK', 6, [.3, .3, .32], [1.5, 1.47, 1.42], 1], ['CONCRETE', 3, [.6, .59, .57], [1.28, 1.27, 1.25], .7], ['CONCRETE_STAIN', 7, [.42, .37, .31], [1.32, 1.31, 1.28], .8],
@@ -102,7 +102,7 @@ export class TextureLibrary {
     const one = new THREE.WebGLRenderTarget(LAYERS, 1, { depthBuffer: false }); avg.uniforms.t.value = rt.texture; pass(avg, one); const px = new Uint8Array(LAYERS * 4); r.readRenderTargetPixels(one, 0, 0, LAYERS, 1, px); r.setRenderTarget(o); r.autoClear = ac;
     for (let i = 0; i < LAYERS; i++) { const m = Math.min(.9, Math.max(.1, px[i * 4] / 255)); u.uDetLo.value[i].set(...L[i][2], m); u.uDetHi.value[i].set(...L[i][3], L[i][1]); } this.mean = px;
     tmp.dispose(); one.dispose(); gen.dispose(); enc.dispose(); avg.dispose(); q.geometry.dispose(); u.uDetTex.value = rt.texture; u.uDetOn.value = 1; this.array = rt.texture;
-    if (city) { const t = performance.now(); this.field = new CityField(ctx, city); this.fieldMs = performance.now() - t; } }
+    if (city) { const t = performance.now(); this.field = new (METRO ? WideField : CityField)(ctx, city); this.fieldMs = performance.now() - t; } }
   onSnapshot(p, c) { this.field?.onSnapshot(p, c); }
   onEvents(ev, n) { this.field?.onEvents(ev, n); }
   update(dt) { this.field?.update(dt); }

@@ -122,9 +122,9 @@ export function makeWarp(B, b, occ, sh) {
 // 4 m raster of rubble depth above the surface.
 // Square raster in 16x16 pages that exist only where something was written.
 export class Tiles {
-  constructor(Type, n) { this.T = Type; this.n = n; this.w = Math.ceil(n / 16); this.ix = new Uint16Array(this.w * this.w); this.pg = [new Type(256)]; } // page 0 = all zero, never written
+  constructor(Type, n, init) { this.T = Type; this.init = init; this.n = n; this.w = Math.ceil(n / 16); this.ix = new Uint16Array(this.w * this.w); this.pg = [new Type(256)]; } // page 0 = all zero, never written
   get(i) { const x = i % this.n, z = (i / this.n) | 0; return this.pg[this.ix[(z >> 4) * this.w + (x >> 4)]][(z & 15) * 16 + (x & 15)]; }
-  set(i, v) { const x = i % this.n, z = (i / this.n) | 0, k = (z >> 4) * this.w + (x >> 4); let p = this.ix[k]; if (!p) { if (!v) return; p = this.ix[k] = this.pg.length; this.pg.push(new this.T(256)); } this.pg[p][(z & 15) * 16 + (x & 15)] = v; }
+  set(i, v) { const x = i % this.n, z = (i / this.n) | 0, k = (z >> 4) * this.w + (x >> 4); let p = this.ix[k]; if (!p) { if (!v) return; p = this.ix[k] = this.pg.length; this.pg.push(new this.T(256)); if (this.init) this.init(this.pg[p], (x >> 4) * 16, (z >> 4) * 16); } this.pg[p][(z & 15) * 16 + (x & 15)] = v; }
 }
 export class RubbleField {
   constructor(HALF) { this.n = MASK_N; this.half = HALF; this.t = new Tiles(Float32Array, MASK_N); }

@@ -10,6 +10,7 @@ let T = 0, tick = 0; const air = (u, i, x, y, z, r, vx, vy, vz, fl) => { const o
 const at = t => Math.abs(T - t) < TICK / 2;
 const S = {
   boom() { const rad = num('r', 12), kinds = [EXPL.FUEL, EXPL.ALIEN, EXPL.SHELL, EXPL.AIRBURST]; if (at(1)) kinds.forEach((k, i) => { const x = ox + (i - 1.5) * rad * 4.6; emit(EV.EXPLOSION, x, k === 4 ? G0 + rad * 2 : gh(x, oz) + 1, oz, rad, k, k === 4 ? 0 : 1); }); },
+  pillars() { if (at(.5)) for (let i = 0; i < 160; i++) { const a = i * 2.4, r = 90 * Math.sqrt(i) * 1.2; fx._burn(ox + Math.sin(a) * r, oz + Math.cos(a) * r, 16); } },
   fires() { if (at(.5)) for (let i = 0; i < 5; i++) emit(EV.FIRE, ox + i * 30 - 60, gh(ox + i * 30 - 60, oz), oz, 2 + i * 2, 100); },
   collapse() { if (at(1)) { emit(EV.COLLAPSE, num('bi', 2000), 3, 0, 0, 0, 3.5); emit(EV.DUST, ox, G0 + 2, oz + 60, 30, 1); } },
   wave() { if (at(1)) { emit(EV.BLASTWAVE, ox, G0, oz, 1150, 6.5, 1); emit(EV.EXPLOSION, ox, G0 + 20, oz, 120, EXPL.HUGE, 1); } if (T > 1 && tick % 4 === 0) { const u = Math.min(1, (T - 1) / 6.5); window.killB?.(ox, oz, 1150 * (1 - Math.pow(1 - u, 1.7)) * .8); } },

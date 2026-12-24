@@ -22,10 +22,11 @@ export function createEnv(quality) {
     uLightPos: { value: Array.from({ length: NLIGHT }, () => new THREE.Vector4(0, -1e4, 0, 1)) }, uLightCol: { value: Array.from({ length: NLIGHT }, () => new THREE.Vector3()) },
     uShip: { value: Array.from({ length: NSHIP }, () => new THREE.Vector4(0, 0, 0, 0)) }, // x, yUnderside, z, radius(0=none): giant soft shadow
     uShipGlow: { value: Array.from({ length: NSHIP }, () => new THREE.Vector4(0, 0, 0, 0)) }, // rgb glow light from underside, w unused
-    uScorch: { value: white },   // RGBA world map (x,z in [-HALF,HALF] -> uv): R char/soot, G ember heat (decays), B dust/ash
+    uScorch: { value: METRO ? null : white }, uScorchXf: { value: new THREE.Vector4(0, 0, 0, 0) }, uFieldXf: { value: new THREE.Vector4(0, 0, 0, 0) }, // Xf: see wide.js
+      // RGBA world map (x,z in [-HALF,HALF] -> uv): R char/soot, G ember heat (decays), B dust/ash
     // --- set by render/* (additive; all neutral until their owner exists)
     uDetTex: { value: null }, uDetOn: { value: 0 }, uDetLo: { value: Array.from({ length: NDET }, () => new THREE.Vector4(1, 1, 1, .5)) }, uDetHi: { value: Array.from({ length: NDET }, () => new THREE.Vector4(1, 1, 1, 1)) }, // TextureLibrary
-    uFieldTex: { value: white }, uFieldOn: { value: 0 },                   // CityField: city height raster (sky occlusion, skyline reflections)
+    uFieldTex: { value: METRO ? null : white }, uFieldOn: { value: 0 },                   // CityField: city height raster (sky occlusion, skyline reflections)
     uShadowTex2: { value: null }, uShadowMat2: { value: new THREE.Matrix4() }, uShadowInfo: { value: new THREE.Vector4(.1, 1, .0004, .0004) }, uShadowOn2: { value: 0 }, // far cascade; info = world texel near, far, bias near, far
     uNoiseTex: { value: noiseTexture() }, uCloudTex: { value: white }, uCloud: { value: new THREE.Vector4(0, 0, 1 / 5200, 0) },  // cloud map offset.xy, scale 1/m, shadow strength
     uCloudCover: { value: .5 }, uSmoke: { value: new THREE.Vector4(.3, .26, .23, 0) },  // smoke haze rgb, density per metre at ground
@@ -54,7 +55,7 @@ export function createEnv(quality) {
 }
 // GPU scorch map: additive-ish max blend of soft noisy discs into a 2048 RGBA8 target; heat decays with a periodic fade pass.
 export class Scorch {
-  constructor(renderer, env, size = METRO && env.quality.name !== 'low' ? 3072 : 2048) { // metro: 3 m per texel (4.5 on low), classic 2 m
+  constructor(renderer, env, size = 2048) { // classic only; big maps use WideScorch (wide.js)
     this.r = renderer; this.env = env;
     this.rt = new THREE.WebGLRenderTarget(size, size, { depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     this.cam = new THREE.OrthographicCamera(-HALF, HALF, HALF, -HALF, -1, 1); this.scene = new THREE.Scene(); this.MAX = 512;

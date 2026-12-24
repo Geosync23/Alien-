@@ -46,5 +46,6 @@ export class Caster {
   view(fr, sph, near) { let run = -1, n = 0, d = 0; const NS = this.fm.length, S = this.s0; for (let s = 0; s <= NS; s++) { const m = this.fm[s], empty = s < NS && S[s + 1] === S[s]; if (m) m.visible = false; if (empty) continue; const on = s < NS && !near[s] && fr.intersectsSphere(sph[s]); if (on) { if (run < 0) run = s; continue; } if (run >= 0) { const x = this.fm[run], k = S[s] - S[run]; x.visible = true; x.geometry.instanceCount = k; n += k; d++; run = -1; } } return [n, d]; }
   // building b now has a real mesh: its boxes only cast shadows from here on
   hide(b) { if (!METRO || this.hid[b]) return; this.hid[b] = 1; const a = this.at0[b], n = this.cnt0[b]; for (let i = 0; i < n; i++) this.bdat[(a + i) * 3] = -1; this.bbuf.addUpdateRange(a * 3, n * 3); this.bbuf.needsUpdate = true; }
+  unhide(b) { if (!this.hid[b]) return; this.hid[b] = 0; const a = this.at0[b], n = this.cnt0[b]; for (let i = 0; i < n; i++) this.bdat[(a + i) * 3] = b; this.bbuf.addUpdateRange(a * 3, n * 3); this.bbuf.needsUpdate = true; }
   mark(a, n) { if (!n) return; this.buf.addUpdateRange(a * 8, n * 8); this.buf.needsUpdate = true; }
 }

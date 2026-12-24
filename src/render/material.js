@@ -18,12 +18,12 @@ float fbm2(vec2 p){return noise2(p)*.5+noise2(p*2.03+7.1)*.27+noise2(p*4.1+3.7)*
 export const ENV_PARS = `
 ${METRO ? '#define METRO 1' : ''}
 uniform float uPix,uTime,uNight,uFogDensity,uShadowOn,uShadowOn2,uShadowTexel,uShadowBias,uFieldOn,uCloudCover; uniform vec3 uSunDir,uSunColor,uSkyColor,uGroundColor,uFogColor,uFogSun,uCam; uniform int uLightN;
-uniform mat4 uShadowMat,uShadowMat2; uniform highp sampler2DShadow uShadowTex; uniform highp sampler2DShadow uShadowTex2; uniform vec4 uShadowInfo,uCloud,uSmoke,uLightMapXf,uFx; uniform vec4 uLightPos[${NLIGHT}]; uniform vec3 uLightCol[${NLIGHT}]; uniform vec4 uShip[${NSHIP}]; uniform vec4 uShipGlow[${NSHIP}]; uniform sampler2D uScorch; uniform highp sampler2D uFieldTex; uniform highp sampler2D uLightMap; uniform sampler2D uCloudTex; uniform vec4 uWave;
+uniform mat4 uShadowMat,uShadowMat2; uniform highp sampler2DShadow uShadowTex; uniform highp sampler2DShadow uShadowTex2; uniform vec4 uShadowInfo,uCloud,uSmoke,uLightMapXf,uFx; uniform vec4 uLightPos[${NLIGHT}]; uniform vec3 uLightCol[${NLIGHT}]; uniform vec4 uShip[${NSHIP}]; uniform vec4 uShipGlow[${NSHIP}]; ${METRO ? 'uniform vec4 uFieldXf,uScorchXf; uniform highp sampler2DArray uFieldTex; uniform mediump sampler2DArray uScorch;' : 'uniform sampler2D uScorch; uniform highp sampler2D uFieldTex;'} uniform highp sampler2D uLightMap; uniform sampler2D uCloudTex; uniform vec4 uWave;
 `;
 // Height fog (exact integral along the ray), warm scattering toward the sun, plus a low smoke layer that thickens as the city burns.
 const FOG_FN = `
 float e_hf(float a, float b, float k){ a=max(a,0.)*k; b=max(b,0.)*k; float d=b-a; return abs(d)<.01?exp(-a):(exp(-a)-exp(-b))/d; }
-vec4 fogAt(vec3 w){ vec3 d=w-uCam; float L=length(d); vec3 r=d/max(L,1e-3); float m=max(dot(r,uSunDir),0.); ${METRO ? 'float e_x=max(0.,L-2600.)*.00015;' : ''} float t=${METRO ? 'e_x*e_x+' : ''}max(0.,L-40.)*uFogDensity*(.3+1.05*e_hf(uCam.y,w.y,.0024)), k=max(0.,L-25.)*uSmoke.w*e_hf(uCam.y,w.y,.0062); vec3 sc=mix(uFogColor,uFogSun,m*m*m*m*m*.75), sm=uSmoke.rgb*(.75+.9*m*m*m); return vec4(mix(sc,sm,k/(t+k+1e-5)),1.-exp(-t-k)); }
+vec4 fogAt(vec3 w){ vec3 d=w-uCam; float L=length(d); vec3 r=d/max(L,1e-3); float m=max(dot(r,uSunDir),0.); ${METRO ? 'float e_x=max(0.,L-1200.)*.00017*e_hf(uCam.y,w.y,.0018);' : ''} float t=${METRO ? 'e_x+' : ''}max(0.,L-40.)*uFogDensity*(.3+1.05*e_hf(uCam.y,w.y,.0024)), k=max(0.,L-25.)*uSmoke.w*e_hf(uCam.y,w.y,.0062); vec3 sc=mix(uFogColor,uFogSun,m*m*m*m*m*.75), sm=uSmoke.rgb*(.75+.9*m*m*m); return vec4(mix(sc,sm,k/(t+k+1e-5)),1.-exp(-t-k)); }
 `;
 export const LIGHT_GLSL = `
 bool e_fine=true; // false when a pixel covers more than about a metre: one shadow tap is enough there
@@ -32,9 +32,10 @@ float shipShade(vec3 w){ float s=1.; for(int i=0;i<${NSHIP};i++){ vec4 h=uShip[i
   float k=(h.y-w.y)/max(uSunDir.y,.15); vec2 q=w.xz+uSunDir.xz*k-h.xz; float d=length(q); s*=mix(.12,1.,smoothstep(h.w*.9,h.w*1.12,d)); } return s; }
 float shipSky(vec3 w){ float s=1.; for(int i=0;i<${NSHIP};i++){ vec4 h=uShip[i]; if(h.w<=0.||w.y>h.y) continue; float d=length(w.xz-h.xz); s*=mix(.5,1.,smoothstep(h.w*.4,h.w*1.9,d)); } return s; }
 // beyond both cascades (metro): march the city height raster toward the sun. Four reads, covers the whole map.
+vec4 e_field(vec2 p){ ${METRO ? `vec2 q=p-uFieldXf.xy, d=abs(q); return max(d.x,d.y)<uFieldXf.w?textureLod(uFieldTex,vec3(q/4096.+.5,uFieldXf.z),0.):textureLod(uFieldTex,vec3(p/${(HALF * 2).toFixed(1)}+.5,0.),0.);` : `return texture(uFieldTex,p/${(HALF * 2).toFixed(1)}+.5);`} }
 float e_farSun(vec3 w){
 #ifdef METRO
- if(uFieldOn<.5) return 1.; vec2 d=normalize(uSunDir.xz+1e-4); float tn=uSunDir.y/max(length(uSunDir.xz),.05),s=1.,r=22.; for(int i=0;i<4;i++){ float h=texture(uFieldTex,(w.xz+d*r)/${(HALF * 2).toFixed(1)}+.5).b; s=min(s,smoothstep(8.,-8.,h-w.y-3.-r*tn)); r*=2.1; } return s;
+ if(uFieldOn<.5) return 1.; vec2 d=normalize(uSunDir.xz+1e-4); float tn=uSunDir.y/max(length(uSunDir.xz),.05),s=1.,r=22.; for(int i=0;i<4;i++){ float h=e_field(w.xz+d*r).b; s=min(s,smoothstep(8.,-8.,h-w.y-3.-r*tn)); r*=2.1; } return s;
 #else
  return 1.;
 #endif
@@ -49,14 +50,14 @@ float sunShadow(vec3 w, vec3 n){ if(uShadowOn<.5) return 1.; float nl=clamp(dot(
   if(edge>.44) s=mix(s,e_sh2(w,n),smoothstep(.44,.5,edge)); return s; }
 ${FOG_FN}
 vec3 applyFog(vec3 col, vec3 w){ vec4 f=fogAt(w); return mix(col,f.rgb,f.a); }
-vec4 scorchAt(vec2 xz){ return texture(uScorch, xz/${(HALF * 2).toFixed(1)}+.5); }
+vec4 scorchAt(vec2 xz){ ${METRO ? `vec2 d=abs(xz-uScorchXf.xy); return max(d.x,d.y)<uScorchXf.z?textureLod(uScorch,vec3(xz/4096.,1.),0.):textureLod(uScorch,vec3(xz/${(HALF * 2).toFixed(1)}+.5,0.),0.);` : `return texture(uScorch, xz/${(HALF * 2).toFixed(1)}+.5);`} }
 float cloudSun(vec3 w){ if(uCloud.w<=0.) return 1.; vec2 q=(w.xz+uSunDir.xz*((1100.-w.y)/max(uSunDir.y,.2)))*uCloud.z+uCloud.xy; float c=texture(uCloudTex,q).a; float k=.8-.34*uCloudCover; return 1.-uCloud.w*smoothstep(k,k+.2,c); }
 // how much sky a point sees, from the blurred city height raster: canyons and courtyards go dark, ruins open up
-float skyVis(vec3 w, vec3 n){ if(uFieldOn<.5) return 1.; vec4 h=texture(uFieldTex,(w.xz+n.xz*11.)/${(HALF * 2).toFixed(1)}+.5); float y=w.y+2.; return mix(.26,1.,1./(1.+.04*max(h.r-y,0.)+.012*max(h.g-y,0.))); }
+float skyVis(vec3 w, vec3 n){ if(uFieldOn<.5) return 1.; vec4 h=e_field(w.xz+n.xz*11.); float y=w.y+2.; return mix(.26,1.,1./(1.+.04*max(h.r-y,0.)+.012*max(h.g-y,0.))); }
 // what a mirror-ish surface sees: sky gradient, moving clouds, and the neighbouring skyline taken from the height raster
 vec3 skyMirror(vec3 R, vec3 w, float rough, float vis){ float up=max(R.y,0.), s=max(dot(R,uSunDir),0.); vec3 c=mix(mix(uFogColor,uFogSun,s*s*s*s*s*.75),uSkyColor*vec3(.62,.78,1.),1.-exp(-up*3.2)); vec3 g=uGroundColor*.7+uSunColor*.03;
   if(uFx.x>.5&&rough<.55){ if(R.y>.02){ float cl=texture(uCloudTex,R.xz/(R.y+.22)*.11+uCloud.xy*2.).r; c=mix(c,uFogSun*(.35+.75*s*s)+uSkyColor*.35,smoothstep(.5,.72,cl)*.55*smoothstep(.02,.2,R.y)); }
-   if(uFieldOn>.5){ float D=R.y>.6?30.:95.; vec3 q=w+R*D; vec4 h=texture(uFieldTex,q.xz/${(HALF * 2).toFixed(1)}+.5); float o=smoothstep(-4.-18.*rough,6.+18.*rough,h.b-q.y); vec2 rs=normalize(R.xz+1e-4); vec3 b=mix(uSkyColor*.16+uGroundColor*.35,uSunColor*.15,max(0.,-dot(rs,uSunDir.xz))*smoothstep(-60.,40.,q.y-h.a-20.)); g=b; c=mix(c,b,o); } }
+   if(uFieldOn>.5){ float D=R.y>.6?30.:95.; vec3 q=w+R*D; vec4 h=e_field(q.xz); float o=smoothstep(-4.-18.*rough,6.+18.*rough,h.b-q.y); vec2 rs=normalize(R.xz+1e-4); vec3 b=mix(uSkyColor*.16+uGroundColor*.35,uSunColor*.15,max(0.,-dot(rs,uSunDir.xz))*smoothstep(-60.,40.,q.y-h.a-20.)); g=b; c=mix(c,b,o); } }
   c=mix(g,c,smoothstep(-.08-.3*rough,.05+.3*rough,R.y)); return c*mix(.45,1.,vis)+uFogSun*pow(s,mix(90.,8.,rough))*(1.-rough)*1.4*vis; }
 vec3 shade(Surface s, vec3 w){
   vec3 V=uCam-w, N=s.normal; float e_px=length(V); V/=e_px; e_px*=uPix;
