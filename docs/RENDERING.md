@@ -371,17 +371,14 @@ Then: spikes with tiny cpu and high gpu are GPU-bound; spikes with neither are u
 
 **Budgets:** med phone at most 260 draws and 1.8M triangles, high 3M, shadow passes included; GPU memory at most 300 MB on big maps.
 
-**Measured triangles** (mega, med, 640 x 360, software GL, average and peak over 12 frames; taken before the later city-layout, prop and draw-call changes, so repeat before relying on them):
+**Measured triangles** (mega, med, 640 x 360, software GL, one second after start with no battle, average and peak over 12 frames, `test/e_cost.mjs`):
 
-| View | Average | Peak |
-|---|---|---|
-| 2.5 km | 1.36M | 1.72M |
-| 5 km | 1.71M | 2.09M |
-| Street | 2.62M | 3.25M |
-| Battle, 1.1 km | 1.95M | 2.20M |
-| Battle, 260 m | 2.53M | 3.21M |
+| View | Average | Peak | Peak draws | Largest shares in the main pass |
+|---|---|---|---|---|
+| 2.5 km over the centre | 0.49M | 0.60M | 130 | `structfar` 148k, `prop` 115k |
+| Street | 1.05M | 1.35M | 138 | `prop` 305k, `structfar` 164k, `ground` 114k, `structures` 113k |
 
-Distant buildings (`structfar`), elevated roads (`span`) and street props were the largest shares.
+Battle views have not been recounted since the city layout, props and draw calls were last changed. Older counts reached 3.2M at 260 m from a battle, so measure them before spending the apparent headroom.
 
 **Measured pacing** (median main-thread ms, software GL, synthetic 60 Hz clock, busy machine): on classic, tick frames cost 38.2 and 28.2 ms against 19 and 11.6 ms for other frames in two runs of the old loop. With the scheduler the same test gave 27.1 against 25.2 and 8.3 against 9.6. Only the ratio is meaningful, and the newer copy also contained unrelated changes.
 
@@ -399,7 +396,7 @@ Playwright with Chromium is needed. Software GL is slow: use small sizes and one
 |---|---|---|
 | `node tools/shot.mjs src/main.js shots/x --q "test&map=mega&quality=med&cmd=auto" --at 45` | screenshot after 45 simulated seconds | no `[error]` lines |
 | `node tools/shot.mjs test/e_city.js shots/y --q "map=classic&v=iso,mid,st&t=2&info=1" --size 480x270 --at 1,2,3` | several views without UI. Views: `iso mid st st2 st3 low sun park wide` | images, `calls`/`tris` printed |
-| `node test/e_boot.mjs "map=mega&quality=med&cmd=auto" 10` | live start and all console messages. `MIN=1` tests the minified build | `{}`, `errs` 0, `glerr` 0 |
+| `node test/e_boot.mjs "map=mega&quality=med&cmd=auto" 10` | live start and all console messages. `MIN=1` tests the minified build | only the expected noise listed below, `errs` 0, `glerr` 0 |
 | `node test/e_samplers.mjs "map=metro&quality=med" 6` | sampler type of every failing draw | `bad draws 0` |
 | `node test/e_audit.mjs "med&map=mega"` | samplers, varyings, uniforms per program | at most 16 samplers |
 | `node test/e_cost.mjs "map=mega&quality=med" "far:0,0,2500,.785,.5" 1` | triangles and draws per material; `name:x,z,dist,yaw,pitch;...` | within budget |
