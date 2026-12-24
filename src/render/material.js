@@ -66,7 +66,7 @@ vec3 shade(Surface s, vec3 w){
 #endif
   float vis=skyVis(w,N), ao=min(s.ao,vis), sky=shipSky(w)*ao; float nl=max(dot(N,uSunDir),0.); float sh=nl>0.?sunShadow(w,N)*shipShade(w)*cloudSun(w):0.;
   vec3 H=normalize(V+uSunDir); float nv=max(dot(N,V),.02);
-  float sp=exp2(10.*(1.-s.rough)+1.); float spec=pow(max(dot(N,H),0.),sp)*(sp+8.)*.04; vec3 f0=mix(vec3(.04),s.albedo,s.metal); vec3 fr=f0+(1.-f0)*pow(1.-nv,5.)*(1.-s.rough);
+  float sp=exp2(10.*(1.-s.rough)+1.); float spec=pow(max(dot(N,H),0.),sp)*(sp+8.)*.04; vec3 f0=mix(vec3(.04),s.albedo,s.metal); vec3 fr=f0+(1.-f0)*pow(max(1.-nv,0.),5.)*(1.-s.rough);
   vec3 diff=s.albedo*(1.-s.metal*.85); float side=dot(N.xz,uSunDir.xz);
   vec3 amb=mix(uGroundColor,uSkyColor,N.y*.5+.5)*sky+uFogSun*(.13*max(side,0.)*sky)+uSunColor*((.5-.5*N.y)*.055*uSunDir.y*(.35+.65*ao)); // sky dome, warm horizon on the sun side, bounce off sunlit streets
   vec3 c=diff*(uSunColor*nl*sh+amb)+uSunColor*fr*spec*nl*sh+skyMirror(reflect(-V,N),w,s.rough,vis)*shipSky(w)*fr*(1.-s.rough*.8);
