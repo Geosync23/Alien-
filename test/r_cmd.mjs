@@ -1,0 +1,6 @@
+// events emitted by a command sent between ticks (as host/worker do) must reach the snapshot
+import { World } from '../src/sim/world.js'; import { EV, EV_STRIDE } from '../src/shared/const.js';
+const EN = Object.fromEntries(Object.entries(EV).map(a => [a[1], a[0]])); const W = new World({ seed: 7, units: .4 }); for (let i = 0; i < 40; i++) W.step();
+for (const c of ['orbital', 'mothership', 'laser', 'fighters', 'jets', 'armor', 'missiles', 'colossus', 'bombers', 'fleet', 'artillery']) { const n0 = W.events.n; W.command({ cmd: c, ...(c === 'orbital' ? { x: 100, z: 100 } : {}) }); const em = []; for (let i = n0; i < W.events.n; i++) em.push(EN[W.events.data[i * EV_STRIDE]]); W.step(); const got = new Set(); for (let i = 0; i < W.events.n; i++) got.add(EN[W.events.data[i * EV_STRIDE]]); console.log(c.padEnd(12), 'emitted', em.join(',') || '-', '| present in next snapshot:', em.map(e => got.has(e)).join(',')); }
+// director re-toggle
+W.command({ cmd: 'auto', on: true }); for (let i = 0; i < 20 * 100; i++) W.step(); console.log('next', W.director.next, 't', W.director.t); W.command({ cmd: 'auto', on: false }); W.command({ cmd: 'auto', on: true }); console.log('after retoggle next', W.director.next, 't', W.director.t);

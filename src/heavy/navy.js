@@ -1,7 +1,7 @@
 // Warships: nuclear carrier, cruiser, destroyer. Origin = waterline amidships, +z = bow, +x = port.
 import { Kit, lerp, clamp, TAU } from './kit.js'; import { Bones } from './bones.js';
 export const HM = { PAINT: 0, METAL: 1, GLASS: 2, LIGHT: 3, DECK: 4, CDECK: 5, RUBBER: 6, CAMO: 7, DARK: 8, RADAR: 9, EXHAUST: 10, HULL: 11, JET: 12, HDECK: 13, STEALTH: 14 };
-const { PAINT, METAL, GLASS, LIGHT, DECK, CDECK, RUBBER, DARK, RADAR, HULL, JET, HDECK } = HM; const GY = [.27, .3, .325], G2 = [.33, .36, .385], G3 = [.2, .22, .24], DK = [.105, .11, .115], BK = [.03, .032, .035], WH = [.62, .62, .6];
+const { PAINT, METAL, GLASS, LIGHT, DECK, CDECK, RUBBER, DARK, RADAR, HULL, JET, HDECK } = HM; const GY = [.19, .212, .235], G2 = [.235, .26, .285], G3 = [.14, .155, .172], DK = [.105, .11, .115], BK = [.03, .032, .035], WH = [.62, .62, .6];
 export const SB = { HULL: 0, GUN1: 1, BAR1: 2, GUN2: 3, BAR2: 4, RAD: 5, CI1: 6, CI2: 7, PAD: 8, JET1: 9, JET2: 10, N: 11 };
 export const SHIP = { carrier: { L: 316, gun: [], ciws: [[-25.5, 14.6, 112], [35.5, 14.6, -130]], rad: [-28, 55, -34], pad: null, jets: [[-7, 19.9, 58], [7.5, 19.9, 58]] }, cruiser: { L: 176, gun: [[0, 9.6, 58], [0, 7.2, -78]], ciws: [[0, 17.5, 41], [0, 17.2, -43]], rad: [0, 41, 18], pad: [0, 7.25, -63] }, destroyer: { L: 154, gun: [[0, 9.4, 52]], ciws: [[0, 16.6, 36], [0, 15.2, -37]], rad: [0, 37, 14], pad: [0, 6.35, -60] } };
 // hull from sections: st(z01) -> {wd: half beam at deck, ww: at waterline, dy: deck height, rk: forward rake at the deck}

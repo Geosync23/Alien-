@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { HALF, WORLD } from '../shared/const.js';
 import { noiseTexture } from './noise.js';
 export const QUALITY = {
-  low:   { name: 'low',   units: .4, dpr: 1.0,  shadow: 1024, lights: 4, particles: 12000, debris: 1500, props: .45, bloom: true, msaa: 0 },
-  med:   { name: 'med',   units: .65, dpr: 1.35, shadow: 2048, lights: 6, particles: 24000, debris: 3000, props: .75, bloom: true, msaa: 0 },
+  low:   { name: 'low',   units: .4, dpr: 1.15,  shadow: 1024, lights: 4, particles: 12000, debris: 1500, props: .45, bloom: true, msaa: 0 },
+  med:   { name: 'med',   units: .65, dpr: 1.7, shadow: 2048, lights: 6, particles: 24000, debris: 3000, props: .75, bloom: true, msaa: 0 },
   high:  { name: 'high',  units: 1.,  dpr: 1.6,  shadow: 2048, lights: 8, particles: 48000, debris: 6000, props: 1, bloom: true, msaa: 4 },
   ultra: { name: 'ultra', units: 1.5, dpr: 2.0,  shadow: 4096, lights: 8, particles: 90000, debris: 12000, props: 1, bloom: true, msaa: 4 },
 };
@@ -41,6 +41,7 @@ export function createEnv(quality) {
     // screen-space refraction shock: an expanding pressure shell at a world position. radius = final radius m, strength 0..2, life s. kind 1 = ground blast ring (uses blastRadius timing)
     shocks: [], addShock(x, y, z, radius, strength = 1, life = .6, kind = 0) { if (this.shocks.length > 40) this.shocks.shift(); this.shocks.push({ x, y, z, radius, strength, life, kind, t: 0 }); },
     smokeTarget: 0, smoke: 0, // 0..1 smoke-filled city; the CityField drives it from destruction unless env.smokeAuto === false
+    lod: { particles: 1 }, // governor hints for FX
     exposure: 1, // eye adaptation, driven by engine.js
     // once per frame: derived uniforms (clouds, smoke). Works with any preset main.js writes into u.
     tick() { const t = u.uTime.value, dt = Math.min(1, Math.max(0, t - (this._t ?? t))); this._t = t; const k = 1 - Math.exp(-dt * .5); this.smoke += (this.smokeTarget - this.smoke) * k; const sk = u.uSkyColor.value, sun = u.uSunColor.value, fc = u.uFogColor.value, day = Math.min(1, (sun.r + sun.g + sun.b) / 4), over = Math.min(1, Math.max(0, (sk.r - .32) / .14)); // a bright grey sky means overcast
