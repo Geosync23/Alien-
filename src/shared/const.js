@@ -47,7 +47,7 @@ export const EV = {
   SHOT:1,        // a,b,c = END point; d = SHOT kind; e = speed m/s (visual flight; damage already scheduled by sim); f = 1 if it hits something at the end
   EXPLOSION:2,   // a = visual radius m (2 grenade .. 12 jet crash .. 40 huge); b = EXPL kind; c = 1 if on/near ground (scorch + dirt)
   CELL:3,        // x = building index, y = cell index, z = cause (CAUSE); a,b,c = impulse direction (m/s) for debris. Cell is destroyed.
-  COLLAPSE:4,    // x = building index, y = first cell LAYER (iy) that comes down (everything still standing at/above it falls); z = 0 pancake / 1 topple; a,b = topple dir xz; c = duration s
+  COLLAPSE:4,    // x = building index, y = first cell LAYER (iy) that comes down (everything still standing at/above it falls); z = 0 pancake / 1 topple; a,b = topple dir xz; c = duration s; d = failing layer (storey of the cut, visual only)
   BUILDING_GONE:5, // x = building index. Vaporised outright (blast wave core): straight to rubble. a,b,c = impulse dir
   SEG_BREAK:6,   // x = segment index (bridge/viaduct/highway)
   CRATER:7,      // x,y,z centre, a = radius, b = depth. Both sides call applyCrater()
