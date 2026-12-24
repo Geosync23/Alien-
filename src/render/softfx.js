@@ -9,7 +9,7 @@ import * as THREE from 'three';
 const SOFT = /^fx-(wave|nuke|puffs|fires|pillars)$/, FINE = /^(fx-(puffs|trails|shots|shell|beam)|heavy-trails)$/;
 const VS = `void main(){ gl_Position=vec4(position.xy,0.,1.); }`;
 export class SoftFX {
-  constructor(renderer, quality) { this.r = renderer; this.q = quality; this.on = false; this.force = 0; /* tests: -1 never, 1 or 2 always half size, 3 always a third */ this.T = quality.soft ?? 16; this.k = 2; /* pixels per smoke pixel */ this.hold = 0; this.list = []; this.keep = []; this.fake = new THREE.Scene(); this.fake.matrixWorldAutoUpdate = false;
+  constructor(renderer, quality) { this.r = renderer; this.q = quality; this.on = false; this.force = 0; /* tests: -1 never, 1 or 2 always half size, 3 always a third */ this.T = quality.soft ?? 11; this.k = 2; /* pixels per smoke pixel */ this.hold = 0; this.list = []; this.keep = []; this.fake = new THREE.Scene(); this.fake.matrixWorldAutoUpdate = false;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); this.quad = new THREE.Mesh(g); this.quad.frustumCulled = false; this.qs = new THREE.Scene(); this.qs.add(this.quad); this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.mc = [new THREE.Color(), 0];
     // nearest and farthest depth of each 2 x 2 block in a checkerboard: both sides of every edge have a sample close by
     this.reduce = new THREE.ShaderMaterial({ name: 'soft-depth', glslVersion: THREE.GLSL3, depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth, colorWrite: false, uniforms: { d: { value: null }, k: { value: 2 }, lim: { value: new THREE.Vector2() } }, vertexShader: VS,

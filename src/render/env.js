@@ -9,7 +9,7 @@ export const ARMY = { small: .25, standard: .4, large: .65, huge: 1, extreme: 1.
 export const QUALITY = {
   min:   { name: 'low',   lite: 2, soft: 5, dyn: .85, units: .4, dpr: .75, out: 1,  shadow: 768,  lights: 2, particles: 6000,  debris: 700,  props: .25, bloom: true, msaa: 0, lod: .5 },
   vlow:  { name: 'low',   lite: 1, soft: 8, dyn: .8, units: .4, dpr: .95, out: 1.1, shadow: 1024, lights: 3, particles: 9000,  debris: 1000, props: .35, bloom: true, msaa: 0, lod: .72 },
-  low:   { name: 'low',   soft: 12, units: .4, dpr: 1.15,  shadow: 1024, lights: 4, particles: 12000, debris: 1500, props: .45, bloom: true, msaa: 0 },
+  low:   { name: 'low',   soft: 11, units: .4, dpr: 1.15,  shadow: 1024, lights: 4, particles: 12000, debris: 1500, props: .45, bloom: true, msaa: 0 },
   med:   { name: 'med',   units: .65, dpr: 1.7, shadow: 2048, lights: 6, particles: 24000, debris: 3000, props: .75, bloom: true, msaa: 0 },
   high:  { name: 'high',  units: 1.,  dpr: 1.6,  shadow: 2048, lights: 8, particles: 48000, debris: 6000, props: 1, bloom: true, msaa: 4 },
   ultra: { name: 'ultra', units: 1.5, dpr: 2.0,  shadow: 4096, lights: 8, particles: 90000, debris: 12000, props: 1, bloom: true, msaa: 4 },
