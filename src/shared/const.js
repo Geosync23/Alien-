@@ -3,12 +3,13 @@
 // MAP is fixed for the life of the page/worker/process, so everything below stays a plain constant (safe to bake into GLSL and typed-array sizes).
 // Page: ?map=metro or globalThis.__skyMap (set by index.html). Worker: host.js prefixes the script. Node: SKY_MAP=metro node test/x.mjs
 const DEFAULT_MAP = 'mega'; // first visit; the opening screen offers the others, main.js guard() steps down if a phone cannot load it
-export const MAP = (() => { const g = globalThis; let m = g.__skyMap; if (!m && g.location?.search) m = new URLSearchParams(g.location.search).get('map'); if (!m && g.document) for (const f of [() => g.name, () => g.localStorage.skyfall]) try { m ||= JSON.parse(f() || '{}').map; } catch { } if (!m && typeof process !== 'undefined') m = process.env?.SKY_MAP; return m === 'metro' || m === 'classic' || m === 'mega' ? m : DEFAULT_MAP; })();
+export const MAP = (() => { const g = globalThis; let m = g.__skyMap; if (!m && g.location?.search) m = new URLSearchParams(g.location.search).get('map'); if (!m && g.document) for (const f of [() => g.name, () => g.localStorage.skyfall]) try { m ||= JSON.parse(f() || '{}').map; } catch { } if (!m && typeof process !== 'undefined') m = process.env?.SKY_MAP; return m === 'metro' || m === 'classic' || m === 'capital' || m === 'mega' ? m : DEFAULT_MAP; })();
 export const METRO = MAP !== 'classic';  // either big map (streaming, sparse data, rural edges...)
-export const MEGA = MAP === 'mega';     // the 10x map; use only where it must differ from metro
-export const WORLD = MEGA ? 13312 : METRO ? 9216 : 4096, HALF = WORLD / 2;
-export const TERRAIN_CELL = 8, TERRAIN_N = WORLD / TERRAIN_CELL + 1;   // 513 | 1153 | 1665
-export const MASK_CELL = 4, MASK_N = WORLD / MASK_CELL;               // 1024 | 2304 | 3328 (NOT a power of two: never use &1023 or >>10, use % and /)
+export const CAPITAL = MAP === 'capital'; // mega's city at a smaller size, between metro and mega
+export const MEGA = MAP === 'mega' || CAPITAL;     // the 10x map; use only where it must differ from metro
+export const WORLD = CAPITAL ? 11264 : MEGA ? 13312 : METRO ? 9216 : 4096, HALF = WORLD / 2;
+export const TERRAIN_CELL = 8, TERRAIN_N = WORLD / TERRAIN_CELL + 1;   // 513 | 1153 | 1409 | 1665
+export const MASK_CELL = 4, MASK_N = WORLD / MASK_CELL;               // 1024 | 2304 | 2816 | 3328 (NOT a power of two: never use &1023 or >>10, use % and /)
 export const TICK_HZ = 20, TICK = 1 / TICK_HZ;       // fixed sim tick; renderer interpolates between the last two snapshots
 export const CW = 7, CH = 7;                          // building cell: 7m x 7m footprint, 7m tall (two 3.5m floors)
 
@@ -70,7 +71,7 @@ export const SHOT = { MG:0, CANNON_JET:1, TANK_SHELL:2, AA:3, RIFLE:4, A_BOLT:5 
 export const EXPL = { GENERIC:0, FUEL:1 /*fireball + black smoke: jets, cars*/, ALIEN:2 /*green/cyan plasma*/, SHELL:3 /*dirt + flash*/, AIRBURST:4 /*flak*/, COLLAPSE:5 /*mostly dust*/, HUGE:6 };
 export const CAUSE = { BLAST:0, IMPACT:1, UNSUPPORTED:2, BEAM:3, WAVE:4 };
 export const MSG = { SHIP_ARRIVE:0, BEAM_CHARGE:1, BEAM_FIRE:2, FIGHTERS:3, JETS:4, ARMOR:5, TROOPS:6, ORBITAL:7, ALIEN_GROUND:8, SHIP_DOWN:9, HELIS:10, SHIP_SHIELD_DOWN:11, HUMANS_WIN:12, ALIENS_WIN:13,
-  COLOSSUS:20, COLOSSUS_DOWN:21, BOMBERS:22, FLEET:23, ARTILLERY:24, WARSHIP_SUNK:25, BOMBER_DOWN:26 };
+  COLOSSUS:20, COLOSSUS_DOWN:21, BOMBERS:22, FLEET:23, ARTILLERY:24, WARSHIP_SUNK:25, BOMBER_DOWN:26, NUKE:30, DEF_FIRST_SHIP:31, ORBITAL_ONLINE:32, NUKE_ONLINE:33, SITE_LOST:34, CITY_COLLAPSE:35 };
 export function blastRadius(t, maxR, dur) { const u = Math.min(1, Math.max(0, t / dur)); return maxR * (1 - Math.pow(1 - u, 1.7)); }
 
 // ---------- city enums ----------

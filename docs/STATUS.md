@@ -3,6 +3,19 @@ _Update this file in every working session. Newest information wins over every o
 
 **Last updated:** 24 December 2026 · **Release:** v2 (commit `72f06c9`). `main` is slightly ahead: small interface fixes and documentation, not yet on the live page
 
+## In progress: round 3 (started 24 December 2026)
+Requested by the owner: heavier blast impact on ground troops; a human nuke; motherships that reposition and fire again; aircraft that take off from air bases and carriers or arrive from far away, quickly; a **Defense mode** with three resources, morale and an alien commander (`docs/DEFENSE_MODE.md`); a fourth map, Capital (11 km, Megacity's shape), with map choice in every mode; a more polished title, loading screen and taglines.
+| Part | State |
+|---|---|
+| Mothership repositioning, nuke logic (`sim/ships.js`) | Done; `test/lead_move.mjs` |
+| Defense rules and logic (`shared/defense.js`, `sim/defense.js`) | Written; being balanced with `test/defense_bot.mjs` |
+| Aircraft arrivals, flung soldiers, base health, battle outcomes (`sim/air.js`, `ground.js`, `theatre.js`) | Worker in progress |
+| Nuke, impact and mothership damage visuals (`fx`, `units`) | Worker in progress |
+| Menus, defense interface, loading screen, sound (`ui.js`, `core/defend.js`) | Worker in progress |
+| Base-road fix, `keySites`, Capital map, re-bakes (`city`, `landmarks`, `assets`) | Worker in progress; `keySites` done |
+| `main.js` wiring: `defense`, `beginDefense`, `menu`, `launch`, `pending` handlers | To do |
+| `docs/TESTING.md` | Not written yet |
+
 ## What is live
 | Page | Contents | Artifact id |
 |---|---|---|

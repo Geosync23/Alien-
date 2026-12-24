@@ -23,5 +23,5 @@ export const DIFF = {
   normal: { name: 'Commander', ships: 2, orbitalAt: 200, orbitalCd: 90,  nukeAt: 300, nukeCd: 220, alien: 1,   income: 1,    morale: 75, first: 60 },
   hard:   { name: 'Last stand', ships: 3, orbitalAt: 240, orbitalCd: 105, nukeAt: 360, nukeCd: 260, alien: 1.35, income: .9,  morale: 65, first: 45 } };
 export const SHIP_HITS = 3;                                             // orbital strikes (or nukes underneath) to bring a mothership down
-export const CITY_LIMIT = { classic: .6, metro: .35, mega: .2 };        // share of the city destroyed at which morale collapses
+export const CITY_LIMIT = { classic: .6, metro: .35, capital: .26, mega: .2 };        // share of the city destroyed at which morale collapses
 export const REASON = { cost: 'Not enough resources', locked: 'Not online yet', cooldown: 'Recharging', alien: 'The aliens command themselves', limit: 'Nothing left to send', over: 'The battle is over' };
