@@ -1,0 +1,38 @@
+// Tiny code-modelling kit. Every vertex carries: colour + material code (aCol, a*255 = MAT) and pivot + part id (aPiv).
+import * as THREE from 'three';
+export const MAT = { PAINT: 0, METAL: 1, GLASS: 2, GLOW: 3, ALIEN: 4, ENGINE: 5, RUBBER: 6, SHIRT: 7, PANTS: 8, CARPAINT: 9, SKIN: 10, HEADLIGHT: 11, TAILLIGHT: 12, ROTOR: 13, CAMO: 14, FLAME: 15, HAIR: 16 };
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], nrm = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const lerp = (a, b, t) => a + (b - a) * t;
+export class Geo {
+  constructor() { this.t = []; this.c = [.5, .5, .5]; this.m = 0; this.p = 0; this.pv = [0, 0, 0]; this.sm = 0; this.gid = 1; this.sx = 1; this.X = new THREE.Matrix4(); this.st = []; }
+  // state setters, chainable
+  mat(m, r, g, b) { this.m = m; if (r !== undefined) this.c = [r, g, b]; return this; }
+  part(p, x = 0, y = 0, z = 0) { this.p = p; this.pv = [x, y, z]; return this; }
+  smooth(on = true) { this.sm = on ? this.gid++ : 0; return this; }
+  push(x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) { this.st.push(this.X.clone()); const o = new THREE.Object3D(); o.position.set(x, y, z); o.rotation.set(rx, ry, rz, 'YXZ'); o.scale.setScalar(s); o.updateMatrix(); this.X.multiply(o.matrix); return this; }
+  pop() { this.X = this.st.pop(); return this; }
+  both(f) { f(1); this.sx = -this.sx; f(-1); this.sx = -this.sx; return this; } // mirrored in x; f gets the side sign
+  _v(a) { const v = new THREE.Vector3(a[0] * this.sx, a[1], a[2]).applyMatrix4(this.X); return [v.x, v.y, v.z]; }
+  // face oriented away from point o (local space)
+  face(pts, o) { const P = pts.map(a => this._v(a)); let n = [0, 0, 0]; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; n[0] += (a[1] - b[1]) * (a[2] + b[2]); n[1] += (a[2] - b[2]) * (a[0] + b[0]); n[2] += (a[0] - b[0]) * (a[1] + b[1]); } if (Math.hypot(...n) < 1e-9) return this; n = nrm(n); if (o) { const c = [0, 0, 0]; for (const q of P) { c[0] += q[0] / P.length; c[1] += q[1] / P.length; c[2] += q[2] / P.length; } if (dot(sub(c, this._v(o)), n) < 0) { P.reverse(); n = n.map(v => -v); } }
+    const pv = [this.pv[0] * this.sx, this.pv[1], this.pv[2]]; for (let i = 1; i < P.length - 1; i++) { const t = [P[0], P[i], P[i + 1]]; if (Math.hypot(...cross(sub(t[1], t[0]), sub(t[2], t[0]))) < 1e-9) continue; this.t.push({ v: t, n, c: this.c, m: this.m, p: this.p, pv, s: this.sm }); } return this; }
+  // box centred at c; top scaled by tx,tz and shifted by oz (sloped shapes)
+  box(cx, cy, cz, sx, sy, sz, o = {}) { const { tx = 1, tz = 1, oz = 0, ox = 0, noBottom = false } = o; const a = sx / 2, b = sy / 2, c = sz / 2, B = [[-a, -c], [a, -c], [a, c], [-a, c]].map(q => [cx + q[0], cy - b, cz + q[1]]), T = [[-a, -c], [a, -c], [a, c], [-a, c]].map(q => [cx + q[0] * tx + ox, cy + b, cz + q[1] * tz + oz]); const O = [cx + ox / 2, cy, cz + oz / 2];
+    if (!noBottom) this.face(B, O); this.face(T, O); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; this.face([B[i], B[j], T[j], T[i]], O); } return this; }
+  // rings of equal point count; closed around
+  loft(R, { capA = true, capB = true, open = false } = {}) { const cen = r => { const c = [0, 0, 0]; for (const p of r) for (let k = 0; k < 3; k++) c[k] += p[k] / r.length; return c; }; const C = R.map(cen), n = R[0].length;
+    for (let i = 0; i < R.length - 1; i++) { const o = C[i].map((v, k) => (v + C[i + 1][k]) / 2); for (let j = 0; j < (open ? n - 1 : n); j++) { const k = (j + 1) % n; this.face([R[i][j], R[i][k], R[i + 1][k], R[i + 1][j]], o); } }
+    const s = this.sm; this.sm = 0; if (capA) this.face(R[0], C[1]); if (capB) this.face(R[R.length - 1], C[R.length - 2]); this.sm = s; return this; }
+  cyl(a, b, ra, rb, n = 8, o) { const d = nrm(sub(b, a)); let u = Math.abs(d[1]) > .9 ? [1, 0, 0] : [0, 1, 0]; const r = nrm(cross(u, d)); u = cross(d, r); const ring = (c, rad) => Array.from({ length: n }, (_, i) => { const t = (i + .5) / n * Math.PI * 2, x = Math.cos(t) * rad, y = Math.sin(t) * rad; return [c[0] + r[0] * x + u[0] * y, c[1] + r[1] * x + u[1] * y, c[2] + r[2] * x + u[2] * y]; }); return this.loft([ring(a, ra), ring(b, Math.max(rb, 1e-4))], o); }
+  // z-lofted body from cross-sections: [z, halfWidth, yTop, yBottom, widthY(0..1 height of max width), topWidthFrac, bottomWidthFrac]; 8-point (or 6/4) ring
+  body(S, o = {}) { const R = S.map(([z, w, t, b, k = .5, tw = .5, bw = .5]) => { const y = lerp(b, t, k), y2 = lerp(y, t, .62), y1 = lerp(y, b, .62); const q = o.lo ? [[w, y, z], [w * tw, t, z], [-w * tw, t, z], [-w, y, z], [-w * bw, b, z], [w * bw, b, z]] : [[w, y, z], [w * lerp(1, tw, .45), y2, z], [w * tw, t, z], [-w * tw, t, z], [-w * lerp(1, tw, .45), y2, z], [-w, y, z], [-w * lerp(1, bw, .45), y1, z], [-w * bw, b, z], [w * bw, b, z], [w * lerp(1, bw, .45), y1, z]]; return q; }); return this.loft(R, o); }
+  // flat plate from a polygon (3D pts), thickness along y (or axis 'x'), edges bevelled by inset
+  plate(poly, th, inset = .12, axis = 1) { const c = [0, 0, 0]; for (const p of poly) for (let k = 0; k < 3; k++) c[k] += p[k] / poly.length; const mk = s => poly.map(p => { const q = p.map((v, k) => k === axis ? v : lerp(v, c[k], inset)); q[axis] += s * th / 2; return q; }); const T = mk(1), B = mk(-1); this.face(T, c); this.face(B, c); for (let i = 0; i < poly.length; i++) { const j = (i + 1) % poly.length; this.face([poly[i], poly[j], T[j], T[i]], c); this.face([poly[i], poly[j], B[j], B[i]], c); } return this; }
+  // blade: path of {p, c: chord half length, t: half thickness, f: chord dir}, diamond section. Scythes, horns, fins, legs.
+  blade(path, o = {}) { const R = path.map(({ p, c, t, f = [0, 0, 1], u = [0, 1, 0] }) => { const F = nrm(f), U = nrm(u); const q = (a, b) => [p[0] + F[0] * a + U[0] * b, p[1] + F[1] * a + U[1] * b, p[2] + F[2] * a + U[2] * b]; return o.lo ? [q(c, 0), q(0, t), q(-c, 0), q(0, -t)] : [q(c, 0), q(c * .35, t), q(-c * .45, t * .8), q(-c, 0), q(-c * .45, -t * .7), q(c * .35, -t * .8)]; }); return this.loft(R, o); }
+  tris() { return this.t.length; }
+  build(ao) { const T = this.t, key = a => a.map(v => Math.round(v * 500)).join(); const acc = new Map(); // smoothing
+    for (const t of T) if (t.s) for (const v of t.v) { const k = t.s + '|' + key(v); let l = acc.get(k); if (!l) acc.set(k, l = []); l.push(t.n); }
+    const P = [], N = [], C = [], V = [], I = [], seen = new Map(); for (const t of T) for (const v of t.v) { let n = t.n; if (t.s) { const s = [0, 0, 0]; for (const m of acc.get(t.s + '|' + key(v))) if (dot(m, t.n) > .35) { s[0] += m[0]; s[1] += m[1]; s[2] += m[2]; } n = nrm(s); } const c = t.c.map(q => Math.max(0, Math.min(1, q * (ao ? ao(v, n, t) : 1)))); const k = key(v) + '|' + n.map(q => Math.round(q * 90)).join() + '|' + c.map(q => Math.round(q * 255)).join() + '|' + t.m + '|' + t.p + '|' + t.pv.join(); let i = seen.get(k); if (i === undefined) { i = P.length / 3; seen.set(k, i); P.push(...v); N.push(...n); C.push(...c.map(q => Math.round(Math.sqrt(q) * 255)), t.m); V.push(...t.pv, t.p); } I.push(i); }
+    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(N.map(v => Math.round(v * 127))), 3, true)); g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(C), 4, true)); g.setAttribute('aPiv', new THREE.BufferAttribute(new Float32Array(V), 4)); g.setIndex(I); g.userData.tris = I.length / 3; return g; }
+}

@@ -1,0 +1,5 @@
+// Terrain heights as an R32F texture for vertex shaders (texelFetch, no float-linear needed). One per ctx.
+import * as THREE from 'three'; import { HALF } from '../shared/const.js';
+export function terrainTex(ctx, city) { if (ctx._terrTex) return ctx._terrTex; const t = city.terrain; const tex = new THREE.DataTexture(t.h, t.n, t.n, THREE.RedFormat, THREE.FloatType); tex.internalFormat = 'R32F'; tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.needsUpdate = true; const o = { value: tex }; return ctx._terrTex = { uniform: o, dirty() { tex.needsUpdate = true; } }; }
+export const terrGLSL = city => `uniform highp sampler2D uTerr; float terr(vec2 xz){ vec2 f=clamp((xz+${HALF.toFixed(1)})/${city.terrain.cell.toFixed(1)},vec2(0.),vec2(${(city.terrain.n - 1.001).toFixed(3)})); ivec2 i=ivec2(f); f-=vec2(i); float a=texelFetch(uTerr,i,0).r,b=texelFetch(uTerr,i+ivec2(1,0),0).r,c=texelFetch(uTerr,i+ivec2(0,1),0).r,d=texelFetch(uTerr,i+ivec2(1,1),0).r; return mix(mix(a,b,f.x),mix(c,d,f.x),f.y); }
+vec3 terrN(vec2 xz){ float e=3.; return normalize(vec3(terr(xz-vec2(e,0.))-terr(xz+vec2(e,0.)),2.*e,terr(xz-vec2(0.,e))-terr(xz+vec2(0.,e)))); }`;

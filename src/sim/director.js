@@ -1,1 +1,15 @@
-export class Director { constructor(world) { this.world = world; this.auto = false; } setAuto(on) { this.auto = on; } tick(dt) {} }
+// Auto mode: an opening act, then keeps both sides supplied and escalates. Only talks through world.command().
+import { MSG, EV, SH, SHIP_STRIDE, SHIP_STATE as S, MAX_SHIPS, K } from '../shared/const.js';
+export class Director {
+  constructor(w) { this.w = w; this.auto = false; this.t = 0; this.q = []; this.next = 0; this.laserT = 0; this.orbT = 60; this.won = 0; }
+  setAuto(on) { if (on && !this.auto) { this.t = 0; const has = this.w.shipCtl.active() > 0; const o = has ? 0 : 1; this.q = [[o * 2, 'mothership'], [o * 9, 'aa'], [o * 12, 'jets'], [o * 20 + 1, 'fighters'], [o * 22 + 2, 'troops'], [o * 26 + 4, 'laser'], [o * 30 + 5, 'armor'], [o * 32 + 6, 'alienGround'], [o * 36 + 8, 'helis'], [o * 40 + 9, 'gunships'], [o * 46 + 12, 'jets']]; this.laserT = 100; this.orbT = 75; this.ship2 = 110; } this.auto = !!on; }
+  tick(dt) { if (!this.auto) return; const w = this.w, s = w.stats, q = w.q; this.t += dt; while (this.q.length && this.q[0][0] <= this.t) w.command({ cmd: this.q.shift()[1] }); if (this.q.length) return;
+    this.laserT -= dt; this.orbT -= dt; this.ship2 -= dt; const n = w.shipCtl.active(); let ready = false; for (let i = 0; i < MAX_SHIPS; i++) if (w.ships[i * SHIP_STRIDE + SH.STATE] === S.HOVER) ready = true;
+    if (this.laserT <= 0 && ready) { w.command({ cmd: 'laser' }); this.laserT = 50 + w.rng() * 30; }
+    if (this.orbT <= 0) { w.command({ cmd: 'orbital' }); if (w.rng() < .4) w.command({ cmd: 'orbital' }); this.orbT = 38 + w.rng() * 30; }
+    if (this.ship2 <= 0 && n < MAX_SHIPS) { w.command({ cmd: 'mothership' }); this.ship2 = 130; }
+    if (this.t < this.next) return; this.next = this.t + 5; const c = w.combat.counts; if (!c) return; const cap = w.caps, f = k => c[k] / cap[k];
+    if (ready && f(K.A_FIGHTER) < .4) w.command({ cmd: 'fighters' }); else if (f(K.H_JET) < .45) w.command({ cmd: 'jets' });
+    if (f(K.A_TROOP) < .3 && n) w.command({ cmd: 'alienGround' }); if (f(K.H_TROOP) < .35) w.command({ cmd: 'troops' }); if (f(K.H_TANK) < .35) w.command({ cmd: 'armor' }); if (f(K.H_HELI) < .3) w.command({ cmd: 'helis' }); if (f(K.A_GUNSHIP) < .25 && n) w.command({ cmd: 'gunships' }); if (f(K.H_AA) < .3) w.command({ cmd: 'aa' });
+    if (n === 0) { this.ship2 = Math.min(this.ship2, 45); if (!this.won) { this.won = 1; w.emit(EV.CALLOUT, MSG.HUMANS_WIN); } } else this.won = 0; }
+}
