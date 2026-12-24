@@ -1,5 +1,5 @@
 // Civilians: pedestrians on sidewalks / parks, cars on the lane graph with spacing, lights and smooth junction curves; panic near danger.
-import { K, EV, EXPL, STRIDE, HALF, M } from '../shared/const.js';
+import { K, EV, EXPL, STRIDE, HALF, M, MASK_N, METRO } from '../shared/const.js';
 import { maskAt } from '../shared/cityutil.js';
 import { streetTrims } from '../city/streets.js';
 import { rnd, rr, HN } from './units.js';
@@ -12,13 +12,15 @@ export class Civ {
     this.ce = new Int32Array(nc); this.cd = new Uint8Array(nc); this.cl = new Uint8Array(nc); this.cs = F(nc); this.cL = F(nc); this.ne = new Int32Array(nc); this.nd = new Uint8Array(nc); this.nl = new Uint8Array(nc); this.cp = new Uint8Array(nc); this.bz = F(nc * 6); this.ah = new Int32Array(nc).fill(-1); this.key = new Int32Array(nc).fill(-1); this.last = new Int32Array(n * 8).fill(-1); this.v = F(nc); this.stk = F(nc);
     this.pe = new Int32Array(np); this.pd = new Int8Array(np); this.pside = new Int8Array(np); this.ptx = F(np); this.ptz = F(np); this.pj = F(np);
     // weighted edge pick: length * (denser downtown)
-    this.cum = new Float64Array(n); let s = 0; for (let e = 0; e < n; e++) { const x = N.x[E.a[e]], z = N.z[E.a[e]]; s += this.len[e] * (.35 + 1.6 * Math.exp(-(x * x + z * z) / 1.3e6)) * (E.kind[e] === 1 ? 1.5 : 1); this.cum[e] = s; } this.parks = []; const k = city.mask.kind; for (let t = 0; t < 60000 && this.parks.length < 900; t++) { const i = rnd() * k.length | 0; if (k[i] === M.PARK || k[i] === M.PLAZA || k[i] === M.BEACH) this.parks.push(i); }
+    this.cum = new Float64Array(n); let s = 0; for (let e = 0; e < n; e++) { const x = N.x[E.a[e]], z = N.z[E.a[e]]; s += this.len[e] * (METRO ? this.life(x, z) : .35 + 1.6 * Math.exp(-(x * x + z * z) / 1.3e6)) * (E.kind[e] === 1 ? 1.5 : 1); this.cum[e] = s; } this.parks = []; const k = city.mask.kind; for (let t = 0; t < 60000 && this.parks.length < 900; t++) { const i = rnd() * k.length | 0; if (k[i] === M.PARK || k[i] === M.PLAZA || k[i] === M.BEACH) this.parks.push(i); }
     for (let i = 0, m = Math.round(np * .9); i < m; i++) this.addPed(); for (let i = 0, m = Math.round(nc * .88); i < m; i++) this.addCar(); }
+  // metro: people gather around downtown and the objectives of every centre, the countryside is quiet
+  life(x, z) { let v = .05 + 1.3 * Math.exp(-(x * x + z * z) / 1.6e6); for (const o of this.c.world.city.objectives) { const d = (x - o.x) ** 2 + (z - o.z) ** 2; if (d < 1e6) v += (o.w || .5) * .9 * Math.exp(-d / 1.8e5); } return v; }
   edge() { const c = this.cum, r = rnd() * c[c.length - 1]; let a = 0, b = c.length - 1; while (a < b) { const m = (a + b) >> 1; if (c[m] < r) a = m + 1; else b = m; } return a; }
   sw(e) { const hw = this.R.edges.width[e] / 2; return hw + (hw < 5.1 ? 1.2 : hw < 7.2 ? 1.7 : 2.3); }
   hot(n) { return this.U.heatAt(this.R.nodes.x[n], this.R.nodes.z[n]); }
   // ---------- pedestrians ----------
-  addPed(calm) { const U = this.U; let x, z, e = -1, d = 0, side = 1; const j = rr(-.8, .8); if (rnd() < .2 && this.parks.length) { const c = this.parks[rnd() * this.parks.length | 0]; x = (c & 1023) * 4 - HALF + rnd() * 4; z = (c >> 10) * 4 - HALF + rnd() * 4; } else { e = this.edge(); const E = this.R.edges; if (E.kind[e] === 2) return; const t = rr(.1, .9) * this.len[e], a = E.a[e]; side = rnd() < .5 ? 1 : -1; d = rnd() < .5 ? 1 : 0; const o = (this.sw(e) + j) * side; x = this.R.nodes.x[a] + this.ux[e] * t - this.uz[e] * o; z = this.R.nodes.z[a] + this.uz[e] * t + this.ux[e] * o; }
+  addPed(calm) { const U = this.U; let x, z, e = -1, d = 0, side = 1; const j = rr(-.8, .8); if (rnd() < .2 && this.parks.length) { const c = this.parks[rnd() * this.parks.length | 0]; x = (c % MASK_N) * 4 - HALF + rnd() * 4; z = ((c / MASK_N) | 0) * 4 - HALF + rnd() * 4; } else { e = this.edge(); const E = this.R.edges; if (E.kind[e] === 2) return; const t = rr(.1, .9) * this.len[e], a = E.a[e]; side = rnd() < .5 ? 1 : -1; d = rnd() < .5 ? 1 : 0; const o = (this.sw(e) + j) * side; x = this.R.nodes.x[a] + this.ux[e] * t - this.uz[e] * o; z = this.R.nodes.z[a] + this.uz[e] * t + this.ux[e] * o; }
     if (calm && U.heatAt(x, z) > .1) return; if (this.D.blocked(x, z)) return; const i = U.alloc(K.CIV_PED); if (i < 0) return; const p = i - this.p0; U.x[i] = x; U.z[i] = z; U.y[i] = this.D.walkHeight(x, z); this.pe[p] = e; this.pd[p] = d; this.pside[p] = side; this.pj[p] = j; U.yaw[i] = rnd() * 6.28; if (e < 0) { this.ptx[p] = x; this.ptz[p] = z; } else this.end(p); }
   // target = end of the directed edge on this side
   end(p) { const e = this.pe[p], E = this.R.edges, N = this.R.nodes, d = this.pd[p], n = d ? E.b[e] : E.a[e], t = this.trim[e * 2 + d] * .8, s = d ? -1 : 1, o = (this.sw(e) + this.pj[p]) * this.pside[p]; this.ptx[p] = N.x[n] + this.ux[e] * t * s - this.uz[e] * o; this.ptz[p] = N.z[n] + this.uz[e] * t * s + this.ux[e] * o; }

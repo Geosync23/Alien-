@@ -14,7 +14,7 @@ const phase = d => d.state === 'inbound' ? (d.eta > 0 ? `Arriving in ${Math.ceil
 
 export class Track {
   constructor(cinema, ui) {
-    this.c = cinema; this.rig = cinema.rig; this.sim = cinema.sim; this.city = cinema.city; this.ui = ui; this.ops = null; this.battles = []; this.deploys = []; this.bases = []; this.sel = null; this.offer = null; this.wait = null; this.auto = false; this.seen = new Set(); this.extra = []; this.marks = new Map(); this.box = ui.box; this.t4 = 0; this.t1 = 0; this.time = 0; this.names = new Map(); this.nid = 1;
+    this.c = cinema; cinema.track = this; this.rig = cinema.rig; this.sim = cinema.sim; this.city = cinema.city; this.ui = ui; this.ops = null; this.battles = []; this.deploys = []; this.bases = []; this.sel = null; this.offer = null; this.wait = null; this.auto = false; this.seen = new Set(); this.extra = []; this.marks = new Map(); this.box = ui.box; this.t4 = 0; this.t1 = 0; this.time = 0; this.names = new Map(); this.nid = 1;
     this.H = new Float32Array(GN * GN); this.A = new Float32Array(GN * GN); this.F = new Float32Array(GN * GN * 3); this.safe = { l: 26, r: innerWidth - 26, t: 80, b: innerHeight - 150 }; this.fn = dt => this._follow(dt); this.p = { x: 0, y: 0, z: 0 }; this.o = {};
     try { this.homes = militaryBases(this.city).map((b, i) => ({ id: -1 - i, kind: b.kind, name: b.name, x: b.x, z: b.z, r: b.r, b: -1, hp: 1 })); } catch { this.homes = []; }
     this.map = new TacMap(this, ui.canvas); this.rig.onFrame = dt => this.tick(dt); this.rig.tapHook = (x, y) => this.tap(x, y);

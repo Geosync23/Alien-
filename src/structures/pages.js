@@ -35,6 +35,8 @@ export class Pool { // dynamic pages
       const S = pg.sphere, C = S.center; if (!pg.used || S.radius < 0) { C.set(x, y, z); S.radius = r; } else { const d = Math.hypot(C.x - x, C.y - y, C.z - z); if (d + S.radius <= r) { C.set(x, y, z); S.radius = r; } else if (d + r > S.radius) { const nr = (d + r + S.radius) / 2, k = (nr - S.radius) / d; C.x += (x - C.x) * k; C.y += (y - C.y) * k; C.z += (z - C.z) * k; S.radius = nr; } }
       out.push(pg, pg.alloc(n), n); from += n; }
     from = 0; for (let i = o0; i < out.length; i += 3) { const pg = out[i], s = out[i + 1], n = out[i + 2]; pg.p.set(W.p.subarray(from * 16, (from + n) * 16), s * 16); pg.a.set(W.a.subarray(from * 32, (from + n) * 32), s * 32); from += n; this.ops.push(WRITE, pg, s, n); this.backlog += n * QB; } return true; }
+  // keep a few empty pages on the GPU, so that the first hits of a battle do not have to allocate one mid-frame
+  spare(n) { let k = 0; for (const p of this.pages) if (!p.used) k++; while (k++ < n) { const p = this.grow(false); if (!p) return; this.ops.push(WRITE, p, 0, 0); } }
   flip(fn) { this.ops.push(FLIP, fn, 0, 0); }
   zero(list) { for (let i = 0; i < list.length; i += 3) { this.ops.push(ZERO, list[i], list[i + 1], list[i + 2]); this.backlog += list[i + 2] * QB / 2; } list.length = 0; }
   // queue at most frameBytes of uploads for this frame
