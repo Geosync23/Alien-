@@ -38,7 +38,7 @@ No real phone or GPU has been available to any build session: frame rate, heat, 
 | Flung vehicles spin but never flip | snapshot has no pitch or roll for ground units | |
 | Orbital hit through a hull burns the ground below only visually | `fx`, `sim/ships.js` | |
 | The jet take-off camera shot may show an empty runway | `core/cinema.js` | Seen once |
-| `min` and `vlow` reach about 60 % and 82 % of `low`'s frame cost (targets 50 and 75) | `render/env.js` | Software-rendering estimate; tune with phone data |
+| `min` and `vlow` cost about 60 % and 75 % of `low` per frame (final review: min 36 to 45 % and vlow 21 to 31 % faster) | `render/env.js` | Software-rendering estimate; tune with phone data |
 | Largest remaining costs | `docs/OPTIMIZATION.md` | Tall and damaged distant buildings (400 to 876k triangles), leaf cut-outs in the prop batch, near shadow late in a battle |
 
 ## Ideas and requests on the table
