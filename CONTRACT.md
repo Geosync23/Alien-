@@ -54,3 +54,11 @@ Commands arriving at Combat.command(c): {cmd:'fighters',n?}, {cmd:'gunships'}, {
 ## Testing
 `node tools/shot.mjs test/yourpage.js shots/name --at 1,5 --q "d=300"` bundles and screenshots your page in headless Chromium (software GL; 4 CPU cores are shared by 5 agents: use small sizes such as 960x540, one browser at a time, no long loops). See test/boxes.js for the pattern. LOOK at your screenshots (Read the PNG) critically at iso distance (d≈1500), mid (d≈250) and street level (d≈25), and iterate until it looks really good.
 Pure sim code: test with plain node scripts and measure ms. Prefix your test pages/shots with your letter. No git commits (the lead commits). Kill only processes you started.
+
+## Expansion (raised bar: "hard to believe it's running on a phone")
+| who | files |
+|---|---|
+| E Look | render/* (env, material, pipeline, sky, textures.js `TextureLibrary`), core/engine.js frame order |
+| F Heavy | heavy/* : `Heavy` (sim side), `HeavyRenderer` |
+- `ctx.tex` (TextureLibrary, may be undefined in test pages, so guard) exposes tiling PBR-ish detail textures as sampler2DArray; makeWorldMaterial materials get GLSL helpers from it. API is documented at the top of render/textures.js.
+- `world.heavy` / `snap.heavy`: Float32Array MAX_HEAVY*HEAVY_STRIDE. Commands: colossus, bombers, fleet, artillery.

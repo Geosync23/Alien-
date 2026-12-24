@@ -64,3 +64,6 @@ export const M = { LOT:0, ROAD:1, SIDEWALK:2, PARK:3, WATER:4, BUILDING:5, PLAZA
 export const STYLE = { HOUSE:0, ROWHOUSE:1, APARTMENT:2, OFFICE_GLASS:3, OFFICE_STONE:4, TOWER_GLASS:5, TOWER_DECO:6, BRUTALIST:7, WAREHOUSE:8, RETAIL:9, PARKING:10, CIVIC:11,
   LM_CAPITOL:12 /*domed*/, LM_SPIRE:13 /*signature tallest tower*/, LM_STADIUM:14, LM_STATION:15 /*grand rail terminal*/ };
 export const SEG = { BRIDGE:0, RAIL:1, HIGHWAY:2, STATION:3 };
+
+// ---------- heavy set-piece units (few, huge, individually simulated): own array next to `ships`. Owned by src/heavy/*. Field layout: HV in src/heavy/layout.js ----------
+export const MAX_HEAVY = 48, HEAVY_STRIDE = 16;

@@ -35,6 +35,8 @@ export function shapeOf(B, b) {
   const s = { v, round: 0, taper: 0, podium: 0, r };
   if (v === VAR.ROUND) { s.round = 1; s.podium = ny > 8 && r < .6 ? 1 + (r < .3 ? 1 : 0) : 0; if (style === S.TOWER_GLASS && r > .55) s.taper = .22; }
   else if (v === VAR.CHAMFER) { s.round = 3; if (style === S.TOWER_GLASS && r > .4) s.taper = .28; }
+  else if (v === VAR.FULL && ny >= 7 && (style === S.TOWER_DECO || (style === S.OFFICE_STONE && r < .4) || (style === S.TOWER_GLASS && r < .5) || (style === S.OFFICE_GLASS && r < .25))) { // sub-cell setbacks for slim plans (visual only)
+    const deco = style === S.TOWER_DECO, n = deco && ny > 12 ? 3 : deco || ny > 14 ? 2 : 1; s.steps = []; let y = Math.round(ny * (deco ? .42 + .2 * r : .62 + .5 * (r % .4))), k = 1; for (let i = 0; i < n && y < ny; i++) { k *= deco ? .84 : .8; s.steps.push(y, k); y += Math.max(1, Math.round((ny - y) * .5)); } }
   else if (v === VAR.FULL && style === S.TOWER_GLASS) s.taper = .16;
   else if (v === VAR.CAPITOL) s.round = 4; else if (v === VAR.STADIUM) s.round = 2;
   else if (v === VAR.SPIRE) { s.round = 5; s.taper = .14; }
@@ -66,7 +68,7 @@ export function buildMassing(B, b) {
     case VAR.TERRACE: { const ax = nx >= nz, L = ax ? nx : nz, flip = c < .5, lo = .35 + .3 * a, both = d < .4 && L >= 5; for (let i = 0; i < L; i++) { let t = both ? 1 - Math.abs((i + .5) / L * 2 - 1) : (flip ? i : L - 1 - i) / Math.max(1, L - 1); const h = Math.max(1, Math.round(ny * (lo + (1 - lo) * Math.min(1, t * 1.15)))); if (ax) box(i, i + 1, 0, i === (L >> 1) ? ny : h, 0, nz, 1); else box(0, nx, 0, i === (L >> 1) ? ny : h, i, i + 1, 1); } break; }
     case VAR.STILTS: { full(); box(0, nx, 0, 1, 0, nz, 0); for (let z = 0; z < nz; z += 1) for (let x = 0; x < nx; x += 1) if (((x === 0 || x === nx - 1 || x % 3 === 1) && (z === 0 || z === nz - 1 || z % 3 === 1))) box(x, x + 1, 0, 1, z, z + 1, 1); break; }
     case VAR.CIVIC: { full(); if (ny >= 2) { const w = Math.max(1, Math.round(nx * .28)), t = Math.max(0, Math.round(nz * .2)); if (nx >= 3) { box(0, nx, ny - 1, ny, 0, nz, 0); box(w, nx - w, ny - 1, ny, t, nz, 1); } } break; }
-    case VAR.CAPITOL: { const I = capitolInfo(nx, ny, nz), w = Math.max(1, Math.round(nx * .14)), t = Math.max(1, Math.round(nz * .16)); box(0, nx, 0, I.base, t, nz - t, 1); box(0, w * 2, 0, I.base, 0, nz, 1); box(nx - w * 2, nx, 0, I.base, 0, nz, 1); const cw = Math.ceil(I.R + .5); box(Math.floor(nx / 2 - cw), Math.ceil(nx / 2 + cw), 0, I.base, 0, nz, 1);
+    case VAR.CAPITOL: { const I = capitolInfo(nx, ny, nz), t = Math.max(1, Math.round(nz * .16)); box(0, nx, 0, I.base, t, nz - t, 1); { const g = Math.max(1, Math.round(nx * .19)); box(0, g, 0, I.base, 0, nz, 1); box(nx - g, nx, 0, I.base, 0, nz, 1); } const cw = Math.ceil(I.R + .5); box(Math.floor(nx / 2 - cw), Math.ceil(nx / 2 + cw), 0, I.base, 0, nz, 1);
       for (let y = I.base; y < ny; y++) { let r = I.R; if (y >= I.drum) { const u = (y - I.drum + .35) / Math.max(1, I.H); r = I.R * Math.sqrt(Math.max(.04, 1 - u * u)); } r = Math.max(r, nx & 1 ? .6 : .8); rad(y, r + .12, r + .12, 1, 1); } break; }
     case VAR.SPIRE: { for (let y = 0; y < ny; y++) { const i = spireInset(nx, ny, nz, y); box(i, nx - i, y, y + 1, i, nz - i, 1); if (nx - 2 * i >= 4 && nz - 2 * i >= 4 && y > 1) for (let q = 0; q < 4; q++) corner(y, y + 1, i + 1, i + 1, q); } break; }
     case VAR.STADIUM: { const lo = Math.max(1, Math.round(ny * .45)); for (let y = 0; y < ny; y++) { rad(y, nx / 2, nz / 2, 1, 1.03); const wide = Math.min(nx, nz) >= 10 ? 2 : 1, k = y < lo ? wide : wide - 1; const ax = nx / 2 - Math.max(1, k), az = nz / 2 - Math.max(1, k); if (ax > 0 && az > 0) rad(y, ax, az, 0, 1.0); } break; }
@@ -79,7 +81,7 @@ export function buildMassing(B, b) {
 
 // lattice corner displacement so blocky discs become smooth facets. Returns fn(ix,iy,iz,out) giving bent cell coordinates (in cells) for lattice corner.
 export function makeWarp(B, b, occ, sh) {
-  const nx = B.nx[b], ny = B.ny[b], nz = B.nz[b], hx = nx / 2, hz = nz / 2; if (!sh.round && !sh.taper) return null;
+  const nx = B.nx[b], ny = B.ny[b], nz = B.nz[b], hx = nx / 2, hz = nz / 2; if (!sh.round && !sh.taper && !sh.steps) return null;
   const tab = new Map(); const at = (x, y, z) => x >= 0 && z >= 0 && x < nx && z < nz && y >= 0 && y < ny && occ[x + nx * (z + nz * y)] > 0;
   const I = sh.v === VAR.CAPITOL ? capitolInfo(nx, ny, nz) : null; const wide = Math.min(nx, nz) >= 10 ? 2 : 1;
   const edge = (x, y, z) => { const n = at(x, y, z) + at(x - 1, y, z) + at(x, y, z - 1) + at(x - 1, y, z - 1); return n > 0 && n < 4; };
@@ -94,6 +96,7 @@ export function makeWarp(B, b, occ, sh) {
       tab.set(key, e); }
     let x = e[0], z = e[1];
     if (e[2] && I) { const u = Math.max(0, iy - I.drum) / Math.max(1, I.H), k = Math.sqrt(Math.max(.012, 1 - u * u)); x *= k; z *= k; }
+    if (sh.steps) { let k = 1; for (let i = 0; i < sh.steps.length; i += 2) if (layer >= sh.steps[i]) k = sh.steps[i + 1]; x *= k; z *= k; }
     if (sh.taper) { const k = 1 - sh.taper * Math.min(1, iy / ny); x *= k; z *= k; }
     out[0] = x; out[1] = z; return out;
   };

@@ -1,0 +1,2 @@
+import { generateCity } from '../src/city/gen.js'; import { buildMassing, shapeOf } from '../src/structures/massing.js'; 
+const C = generateCity(7), B = C.buildings; let t = performance.now(), n = 0; const vc = {}, st = {}; for (let b = 0; b < B.count; b++) { const o = buildMassing(B, b); n += o.reduce((a, c) => a + c, 0); const v = shapeOf(B, b).v; vc[v] = (vc[v] || 0) + 1; st[B.style[b]] = (st[B.style[b]] || 0) + 1; } console.log(B.count, n, 'cells', performance.now() - t, 'ms', vc, st, 'segs', C.segs.count);
