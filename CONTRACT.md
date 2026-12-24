@@ -114,3 +114,10 @@ Three maps: classic 4096 m, metro 9216 m, **mega 13312 m** (10x classic area, 2x
 - 38-45k buildings, so ids exceed Int16: anything holding a building id needs Uint16 or Int32 (B lifts the 32767 limit; hard limit 65535 with 65535 = none).
 - Mega budgets on a med phone: the SAME draw calls, triangles, GPU memory and frame time as metro. Extra area must cost only sim data: city arrays <= 60 MB raw, worker <= 300 MB, main typed arrays <= 180 MB, download <= 15 MB. Any full-map raster at 4 m is 11M cells, so each one must be Uint8 or sparse or windowed.
 - Fighting stays concentrated in named battles; do not spread units thinner.
+
+## Frame scheduler (Worker E, src/core/pacing.js): rules for every renderer part
+1. `ctx.slice` = ms a part may spend on deferrable work (rebuilds, uploads) in this frame's update(): .4 on busy frames, up to 3 on calm ones. Use it instead of a fixed budget.
+2. Optional `prepare(snap, ms) -> done` is called between ticks with the NEXT snapshot.
+3. onSnapshot of Unit/Ship/HeavyRenderer/FX and onEvents of FX/HeavyRenderer run in the tick frame. Every other part's onSnapshot/onEvents may run up to 2 frames later, one part at a time, always before the next tick; order between parts is not guaranteed. Set `this.immediate = true` to opt into the tick frame.
+4. Snapshot buffers (u, ev, ships, heavy) are pooled: valid while curr and then while prev, overwritten afterwards. Loop to `n`, never to ev.length.
+5. Big maps: uFieldTex and uScorch are sampler2DArray (window + whole map). Never sample them directly; use scorchAt(xz) and e_field(xz).

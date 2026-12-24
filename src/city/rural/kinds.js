@@ -6,3 +6,8 @@ export const EDGE = { NONE: 0, HEDGE: 1, FENCE: 2, TREES: 3, WALL: 4, TRACK: 5 }
 export const TT = { ROUND: 0, PINE: 1, POPLAR: 2, FRUIT: 3 }; // trees: Uint16 [x, z, type<<13 | wood<<12 | seed, scale*16384]
 export const IT = { BALE: 0, COW: 1, SHEEP: 2, TRACTOR: 3, PANEL: 4, GREENHOUSE: 5, TENT: 6, SHED: 7, ROUGH: 8, DIGGER: 9, PILE: 10 };
 export const PSTRIDE = 8; // parcel floats: kind, rowAngle, seed, tint, cx, cz, halfLen, group
+
+// Storage of the 8 m parcel raster. Packed (what ruralPlan returns): idx = Uint16Array, 0x8000 = border cell (its entry in `edges` is implied: entries are in scan order),
+// otherwise the parcel id; canopy (0-127) run-length coded in canLen/canVal. Unpacked (what the shader reads, and what the frozen metro file stores): Uint32Array, bit 31 border, 24-30 canopy, rest id/entry.
+export function packRural(idx) { const n = idx.length, o = new Uint16Array(n), len = [], val = []; let pv = -1, run = 0; for (let i = 0; i < n; i++) { const v = idx[i], c = v >>> 24 & 127; o[i] = v >= 0x80000000 ? 0x8000 : v & 0x7fff; if (c !== pv || run === 65535) { if (run) { len.push(run); val.push(pv); } pv = c; run = 0; } run++; } if (run) { len.push(run); val.push(pv); } return { idx: o, canLen: Uint16Array.from(len), canVal: Uint8Array.from(val) }; }
+export function unpackRural(r, out) { const I = r.idx, n = r.n * r.n; if (I.BYTES_PER_ELEMENT === 4) { if (!out) return I; out.set(I); return out; } out = out || new Uint32Array(n); let e = 0; for (let i = 0; i < n; i++) out[i] = I[i] === 0x8000 ? 0x80000000 + e++ : I[i]; const L = r.canLen, V = r.canVal; for (let i = 0, p = 0; i < L.length; i++) { const q = p + L[i], v = V[i] * 0x1000000; if (v) for (; p < q; p++) out[p] += v; p = q; } return out; }

@@ -1,6 +1,6 @@
 // ruralPlan: lays out the country around the city. Pure, deterministic, no THREE. Interface: see index.js.
 import { WORLD, HALF, MEGA, M, STYLE, CW } from '../../shared/const.js'; import { fbm, hash2i } from '../../shared/rng.js'; import { groundHeight } from '../../shared/cityutil.js'; import { PROP } from '../props.js';
-import { RK, LOOK_RURAL, RN_CELL, EDGE, TT, IT, PSTRIDE } from './kinds.js';
+import { RK, LOOK_RURAL, RN_CELL, EDGE, TT, IT, PSTRIDE, packRural } from './kinds.js';
 const C = RN_CELL, N = WORLD / C, TAU = Math.PI * 2; const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, sst = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 export const pack = v => clamp(Math.round((v + HALF) / WORLD * 65535), 0, 65535);
 // ---- convex polygons: flat [x,z,x,z...]
@@ -135,7 +135,7 @@ export function ruralPlan(city, R, o) {
   const nt = trees.length / 5, TA = new Uint16Array(nt * 4); for (let i = 0; i < nt; i++) { const s = i * 5; TA[i * 4] = pack(trees[s + 1]); TA[i * 4 + 1] = pack(trees[s + 2]); TA[i * 4 + 2] = trees[s] << 13 | trees[s + 4] << 12 | (hash2i(i, 91) * 4096 | 0); TA[i * 4 + 3] = clamp(trees[s + 3] * 16384, 0, 65535); }
   const nh = hed.length / 4, HA = new Uint16Array(nh * 4); for (let i = 0; i < nh; i++) { const s = i * 4; HA[s] = pack(hed[s]); HA[s + 1] = pack(hed[s + 1]); HA[s + 2] = ((hed[s + 2] % TAU + TAU) % TAU) / TAU * 65535; HA[s + 3] = hed[s + 3] << 12 | (hash2i(i, 17) * 4096 | 0); }
   // idx: bit 31 border cell, bits 24-30 canopy (0-127), rest = parcel id or border entry
-  city.rural = { n: N, cell: C, idx, edges: E.slice(0, Math.max(4, ne * 4)), parcels: PA, streams, trees: TA, hedges: HA, items: Float32Array.from(inst), turbines: Float32Array.from(turb), pylons: Float32Array.from(pyl), waters, villages, farms: farms.map(f => ({ x: f.x, z: f.z })), quarry: sites.find(s => s.kind === 'quarry') || null }; lap('total');
+  city.rural = { n: N, cell: C, ...packRural(idx), edges: E.slice(0, Math.max(4, ne * 4)), parcels: PA, streams, trees: TA, hedges: HA, items: Float32Array.from(inst), turbines: Float32Array.from(turb), pylons: Float32Array.from(pyl), waters, villages, farms: farms.map(f => ({ x: f.x, z: f.z })), quarry: sites.find(s => s.kind === 'quarry') || null }; lap('total');
   tm.count = { freeKm2: nf * C * C / 1e6, parcels: P.length, leaves: leaves.length, edges: ne, trees: nt, hedges: nh, items: inst.length / 5, streams: streams.length, waters: waters.length, buildings: blds.length, villages: villages.length, farms: farms.length, turbines: turb.length / 4, pylons: pyl.length / 4 }; city.rural.stats = tm;
   return { buildings: blds, paths, props, objectives, stats: tm };
 }

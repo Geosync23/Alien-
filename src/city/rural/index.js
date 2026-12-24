@@ -9,8 +9,8 @@
      wd    (x,z)=>metres  distance to water (>0 on land)
      Called ~once per 8 m cell (free) and ~once per 32 m (urban).
    It WRITES: terrain.h on free land only (quarry, reservoir, building pads; never under roads), mask.kind on the free cells it uses (M.PARK open fields: drivable/walkable, M.HILL woods and steep,
-     M.WATER reservoir), look = LOOK_RURAL (11) on those cells, city.rural = { ...typed arrays, structured-cloneable, ~8 MB }.
-   It RETURNS: { buildings:[{x,z,y,rot,nx,ny,nz,style,seed}] (<= 1500: push them into your list, then rasterise them as usual; y = lowest ground),
+     M.WATER reservoir), look = LOOK_RURAL (11) on those cells, city.rural = { ...typed arrays, structured-cloneable, ~8 MB metro, ~12 MB mega; idx is packed, read it through unpackRural() in kinds.js }.
+   It RETURNS: { buildings:[{x,z,y,rot,nx,ny,nz,style,seed}] (<= 1500 metro, <= 2200 mega: push them into your list, then rasterise them as usual; y = lowest ground),
                  paths:[x0,z0,x1,z1,halfWidth,kind,...] stride 6 like city.paths (2 asphalt drive, 0 gravel/dirt farm track),
                  props:[{type,x,z,rot,scale,seed}] ordinary PROP types (parked cars, benches...; <= 4000; you set y with surfaceHeight),
                  objectives:[{x,z,name,w}] }

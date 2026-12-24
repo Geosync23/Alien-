@@ -1,0 +1,2 @@
+// SKY_MAP=mega node test/a_pack.mjs [seed] -> shots/a_<map>.bin (raw pack) for test/a_city.js?bin=1
+import { generateCity } from '../src/city/gen.js'; import { MAP } from '../src/shared/const.js'; import { pack } from '../src/shared/pack.js'; import fs from 'fs'; const c = generateCity(+(process.argv[2] || 7)), p = pack(c); fs.writeFileSync(`shots/a_${MAP}.bin`, p); console.log(MAP, 'buildings', c.buildings.count, 'props', c.props.count, 'raw MB', (p.length / 1e6).toFixed(1));
