@@ -102,7 +102,7 @@ export class TextureLibrary {
     const one = new THREE.WebGLRenderTarget(LAYERS, 1, { depthBuffer: false }); avg.uniforms.t.value = rt.texture; pass(avg, one); const px = new Uint8Array(LAYERS * 4); r.readRenderTargetPixels(one, 0, 0, LAYERS, 1, px); r.setRenderTarget(o); r.autoClear = ac;
     for (let i = 0; i < LAYERS; i++) { const m = Math.min(.9, Math.max(.1, px[i * 4] / 255)); u.uDetLo.value[i].set(...L[i][2], m); u.uDetHi.value[i].set(...L[i][3], L[i][1]); } this.mean = px;
     tmp.dispose(); one.dispose(); gen.dispose(); enc.dispose(); avg.dispose(); q.geometry.dispose(); u.uDetTex.value = rt.texture; u.uDetOn.value = 1; this.array = rt.texture;
-    if (city) this.field = new CityField(ctx, city); }
+    if (city) { const t = performance.now(); this.field = new CityField(ctx, city); this.fieldMs = performance.now() - t; } }
   onSnapshot(p, c) { this.field?.onSnapshot(p, c); }
   onEvents(ev, n) { this.field?.onEvents(ev, n); }
   update(dt) { this.field?.update(dt); }

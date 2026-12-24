@@ -1,6 +1,6 @@
 // Strategic bomber (flying wing) and the two artillery vehicles.
 import { Kit, lerp, clamp, TAU } from './kit.js'; import { Bones } from './bones.js'; import { HM } from './navy.js';
-const { PAINT, METAL, GLASS, LIGHT, RUBBER, CAMO, DARK, EXHAUST, STEALTH } = HM, SG = [.085, .092, .105], S2 = [.06, .066, .076], BK = [.03, .032, .035], GN = [.17, .175, .11], G3 = [.13, .135, .09], MT = [.2, .21, .2];
+const { PAINT, METAL, GLASS, LIGHT, RUBBER, CAMO, DARK, EXHAUST, STEALTH } = HM, SG = [.085, .092, .105], S2 = [.06, .066, .076], BK = [.03, .032, .035], GN = [.25, .255, .165], G3 = [.19, .195, .13], MT = [.2, .21, .2];
 export const BB = { BODY: 0, D1: 1, D2: 2, D3: 3, D4: 4, E1: 5, E2: 6, N: 7 };
 const DOOR = [[6.1, 1], [1.5, -1], [-1.5, 1], [-6.1, -1]];
 export function bomberGeo(L) { const g = new Kit(), hi = L === 0, mid = L < 2; g.bone(0); const X = hi ? [0, 1.6, 3.2, 4.8, 6.4, 8, 9.6, 11.4, 14, 18, 22, 26, 29, 31] : mid ? [0, 3.2, 6.4, 9.6, 14, 22, 29, 31] : [0, 5, 10, 22, 31]; const N = hi ? 9 : mid ? 6 : 4;

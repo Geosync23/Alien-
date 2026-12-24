@@ -72,7 +72,7 @@ const SURF = `int m=int(vMat+.5); vec3 col=vCol; float seed=vI.x, burn=vI.y, fir
  if(burn>.01&&m!=15){ float nb=noise2(vLP.xz*.9+vLP.y+seed*11.); float bk=smoothstep(1.05-burn,1.5-burn,nb+burn*.45); col=mix(col,vec3(.014,.012,.011),bk*.94); s.metal*=1.-bk; s.rough=mix(s.rough,.95,bk); s.emissive+=vec3(2.6,.55,.07)*bk*smoothstep(.8,1.05,noise2(vLP.xz*2.7+vLP.y*2.+uTime*.15)*.7+nb*.45)*burn; }
  s.albedo=col;
  #ifdef DETAIL
- if(m==4) detailTri(s,TX_HULL,vLP,vLN,DHULL,.95); else if(m==0||m==14||m==1||m==9) detailTri(s,TX_PANEL,vLP,vLN,DPAN,m==9?.25:.65); else if(m==6) detailTri(s,TX_CORRUGATED,vLP,vLN,.35,.8); else if(m==7||m==8) detailTri(s,TX_PLASTER,vLP,vLN,.5,.7);
+ if(m==4){ float fr=smoothstep(110.,700.,distance(uCam,wpos)); s.metal*=1.-fr*.75; s.albedo=mix(s.albedo,s.albedo*.4+vec3(.09,.16,.2),fr); s.emissive+=vec3(.03,.22,.2)*fr*(1.-burn)*pow(1.-abs(dot(normalize(vWN),normalize(uCam-wpos))),1.5); } if(m==4) detailTri(s,TX_HULL,vLP,vLN,DHULL,.95); else if(m==0||m==14||m==1||m==9) detailTri(s,TX_PANEL,vLP,vLN,DPAN,m==9?.25:.65); else if(m==6) detailTri(s,TX_CORRUGATED,vLP,vLN,.35,.8); else if(m==7||m==8) detailTri(s,TX_PLASTER,vLP,vLN,.5,.7);
  #endif`;
 export class UnitRenderer {
   constructor(ctx, city, caps) { this.ctx = ctx; this.city = city; this.caps = caps; this.off = slotRanges(caps); this.total = this.off[KIND_COUNT]; const h = this.h = Math.ceil(this.total * 2 / TW); const mk = () => { const t = new THREE.DataTexture(new Float32Array(TW * h * 4), TW, h, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; }; this.tex = [mk(), mk()]; this.cur = 0; this.data = this.tex[0].image.data; this.phase = new Float32Array(this.total); this.has = false; this.syaw = new Float32Array(this.total);

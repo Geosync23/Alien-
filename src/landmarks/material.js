@@ -20,7 +20,7 @@ vec3 led(vec2 u,vec2 sz,float sd,float fw,float tm){ vec2 p=u/sz; float T=tm*.22
  else { float d=abs(q.x+q.y*.6-fract(tm*.18)*3.+1.5); c=mix(b*.16,a,smoothstep(.45,.4,d))+vec3(1.)*smoothstep(.05,.03,abs(d-.52)); }
  float px=.16; float gr=smoothstep(px*.6,px*.12,fw); vec2 g=abs(fract(u/px)-.5); c*=mix(.8,1.35*smoothstep(.5,.28,max(g.x,g.y)),gr); c*=.86+.14*sin(u.y*2.+tm*9.)*gr; return c*w; }
 `;
-const SURF = `int id=int(vC.a+.5); vec3 a=vC.rgb; float gl=vX.y; vec2 u=vU.xy; vec2 fw2=fwidth(u); float fw=max(fw2.x,fw2.y)+1e-4; float D=length(uCam-wpos); float pw=vS.x, burn=vS.y, heat=vS.z, brk=vS.w; float sd=hash11(vU.z*.73+3.1); s.rough=mix(.92,.12,gl); s.metal=vX.w; float h=0.,hk=0.; float nf=smoothstep(260.,30.,D); float bn=fbm2(u*.31+sd*17.); float up=clamp(s.normal.y,0.,1.); vec3 em=vec3(0.); float nite=.25+uNight*1.2;
+const SURF = `int id=int(vC.a+.5); vec3 a=vC.rgb; float gl=vX.y; vec2 u=vU.xy; vec2 fw2=fwidth(u); float fw=max(fw2.x,fw2.y)+1e-4; float D=length(uCam-wpos); float pw=vS.x, burn=vS.y, heat=vS.z, brk=vS.w; float sd=floor(hash11(floor(vU.z+.5)+.5)*64.)/64.; s.rough=mix(.92,.12,gl); s.metal=vX.w; float h=0.,hk=0.; float nf=smoothstep(260.,30.,D); float bn=fbm2(u*.31+sd*17.); float up=clamp(s.normal.y,0.,1.); vec3 em=vec3(0.); float nite=.25+uNight*1.2;
  float emi=vX.x*vX.x*12.; int lay=TX_CONCRETE; vec2 duv=u*.33; float dk_=0.;
  if(id==1||id==2||id==3||id==18||id==29||id==26){ // masonry family
   if(id==1){ vec3 c=courses(u,vec2(1.7,.85)*(1.+vX.z),.05,fw); a*=.84+.32*c.y; a*=1.-.42*c.x; h=c.z*.03; hk=1.; lay=TX_PLASTER; dk_=.8; }
@@ -32,9 +32,9 @@ const SURF = `int id=int(vC.a+.5); vec3 a=vC.rgb; float gl=vX.y; vec2 u=vU.xy; v
   float st=noise2(vec2(u.x*1.1,u.y*.09+sd*9.)); a*=mix(1.,.58,smoothstep(.52,.86,st)*(1.-up)*(id==29?0.:1.)); a*=.8+.36*bn; a=mix(a,a*vec3(.82,.95,.7)*.8,up*.35*smoothstep(.45,.7,bn)); if(s.normal.y<-.3) a*=.6; }
  else if(id==4||id==21||id==28){ // painted steel, tank plate, hazard stripes
    lay=TX_RUST; duv=u*.4; dk_=.45*(1.-gl*.6); if(id==28){ float k=smoothstep(-fw,fw,abs(fract(u.y/(vX.z*20.+1.))-.5)*(vX.z*20.+1.)-(vX.z*20.+1.)*.25); a=mix(a,vec3(.62,.6,.55),k); dk_=.2; gl=.85; }
-  float ch=smoothstep(.62,.74,noise2(u*1.9+sd*31.)*.6+bn*.45); if(id==21){ vec2 g=vec2(3.6,2.4); float r=floor(u.y/g.y); vec2 q=vec2(u.x/g.x+.5*mod(r,2.),u.y/g.y); vec2 e=abs(fract(q)-.5)*g; float j=max(lin(e.x-g.x*.5,.06,fw),lin(e.y-g.y*.5,.06,fw)); a*=1.-.3*j; h=-j*.02; hk=1.; ch*=.7; a*=.92+.16*hash21(floor(q)); }
+  float ch=smoothstep(.62,.74,noise2(u*1.9+sd*31.)*.6+bn*.45); ch*=1.-.6*gl; if(id==21){ vec2 g=vec2(3.6,2.4); float r=floor(u.y/g.y); vec2 q=vec2(u.x/g.x+.5*mod(r,2.),u.y/g.y); vec2 e=abs(fract(q)-.5)*g; float j=max(lin(e.x-g.x*.5,.06,fw),lin(e.y-g.y*.5,.06,fw)); a*=1.-.3*j; h=-j*.02; hk=1.; ch*=.7; a*=.92+.16*hash21(floor(q)); }
   float st=smoothstep(.55,.85,noise2(vec2(u.x*2.3,u.y*.12+sd*7.))); a*=.85+.25*bn; a=mix(a,vec3(.17,.065,.028)*(.6+.8*noise2(u*7.)),clamp(ch*.75+st*.3,0.,.85)*(1.-gl*.7)); s.rough=mix(s.rough,.9,ch); }
- else if(id==5){ lay=TX_PANEL; duv=u*.25; dk_=.6; a*=.8+.35*noise2(vec2(u.x*3.,u.y*22.))*nf+.12*(1.-nf); s.metal=max(s.metal,.55); }
+ else if(id==5){ lay=TX_PANEL; duv=u*.25; dk_=.6; a*=.8+.35*noise2(vec2(u.x*3.,u.y*22.))*nf+.12*(1.-nf); s.metal=max(s.metal,.55); if(gl>.45){ dk_=.25; a=mix(a,vX.w>=0.?a/(.85+.0001)*.85:a,1.); } }
  else if(id==6){ float g=vX.z*12.+.6; vec2 q=u/vec2(g,g*1.35); vec2 e=abs(fract(q)-.5)*vec2(g,g*1.35); float m=max(lin(e.x-g*.5,.14,fw),lin(e.y-g*.675,.14,fw)); float hh=hash21(floor(q)+floor(sd*50.)); a=mix(a,vec3(.12,.12,.11),m); s.rough=mix(.06,.6,m); lay=TX_GLASS; duv=u*.2; dk_=.8; s.normal=normalize(s.normal+(1.-m)*(vec3(hh,hash21(floor(q)+7.),hash21(floor(q)+13.))-.5)*.05); float lit=step(1.-vX.x,hh); em=vec3(1.5,.88,.4)*lit*(1.-m)*nite*(.5+.8*hash21(floor(q)+21.))*pw*(.7+.5*noise2(u*2.)); emi=0.; if(brk>.5&&hh>.35){ a=vec3(.015); s.rough=1.; em*=0.; } }
  else if(id==7){ float w=.24,r=floor(u.x/w); float yy=u.y/3.6+hash11(r)*.9; vec2 e=vec2(abs(fract(u.x/w)-.5)*w,abs(fract(yy)-.5)*3.6); float fade=smoothstep(.3,.06,fw); float j=max(lin(e.x-w*.5,.022,fw),lin(e.y-1.8,.022,fw))*fade; a*=mix(1.,.62+.75*hash11(r*1.7+floor(yy)*5.),fade); lay=TX_BARK; duv=u*vec2(.8,.25)+vec2(hash11(r),0.); dk_=.55; a*=1.-.7*j; h=-j*.02; hk=1.; a=mix(a,vec3(.2,.19,.17),up*.35); s.rough=.86; }
  else if(id==8){ float w=.9; float j=lin(abs(fract(u.x/w)-.5)*w-w*.5,.05,fw); float k=smoothstep(.35,.75,bn+noise2(u*vec2(2.,.2))*.35); a=mix(vec3(.13,.07,.035),a,.35+.65*k); a*=1.-.3*j; a=mix(a,a*1.35,noise2(vec2(u.x*2.6,u.y*.22))*.5); h=j*.03; hk=1.; s.rough=.7; lay=TX_CONCRETE_STAIN; duv=u*.2; dk_=.5; }
@@ -55,7 +55,7 @@ const SURF = `int id=int(vC.a+.5); vec3 a=vC.rgb; float gl=vX.y; vec2 u=vU.xy; v
  else if(id==25){ float b=pow(max(0.,sin(uTime*2.1+vX.z*6.283)),6.); em=a*(.3+b*3.2)*emi*(.5+uNight)*pw; emi=0.; }
  else if(id==27){ float c1=noise2(u*.55+sd*5.),c2=noise2(u*.9+31.); a=mix(a,a*.42,step(.55,c1)); a=mix(a,a*vec3(1.6,1.35,.95),step(.6,c2)); lay=TX_PLASTER; dk_=.5; s.rough=.92; }
  else if(id==30){ lay=TX_DIRT; dk_=1.; a*=.75+.5*bn; }
- else if(id==31){ if(noise2(u*1.6)<.36) discard; a*=.55+.9*noise2(u*2.7+4.); s.rough=1.; }
+ else if(id==31){ if(a.g>a.r*1.1){ if(noise2(u*1.6)<.36) discard; a*=.55+.9*noise2(u*2.7+4.); s.rough=1.; } else { vec2 g=abs(fract(vec2(u.x+u.y,u.x-u.y)*2.6)-.5)*.38; float mf=smoothstep(.3,.06,fw); if(max(step(.155,max(g.x,g.y)),1.-mf)*step(mix(.72,-1.,mf),hash21(floor(gl_FragCoord.xy)))<.5) discard; s.metal=.6; s.rough=.5; } }
  else { a*=.86+.22*bn; lay=TX_PLASTER; dk_=.35; }
  if(emi>0.) em+=a*emi*nite*pw;
  s.albedo=a; detail(s,lay,duv,dk_); a=s.albedo;

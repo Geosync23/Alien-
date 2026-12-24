@@ -1,0 +1,3 @@
+// where do slow ticks go? node test/r_spike.mjs units seed sec
+import { World } from '../src/sim/world.js'; const W = new World({ units: +process.argv[2] || .65, seed: +process.argv[3] || 3 }); W.command({ cmd: 'auto', on: true }); const L = []; for (let s = 1; s <= 20 * (+process.argv[4] || 60); s++) { const h0 = W.heavyCtl.ms; W.step(); const p = W.combat.prof; L.push([W.stats.ms, s / 20, ...['q', 'nav', 'air', 'ground', 'civ'].map(k => +(p[k] || 0).toFixed(1)), 'cmb ' + W.stats.msCombat.toFixed(0), 'des ' + W.stats.msDestruct.toFixed(0), 'ship ' + W.ships[0]]); }
+L.sort((a, b) => b[0] - a[0]); console.log('ms t q nav air ground civ'); for (const l of L.slice(0, 25)) console.log(l[0].toFixed(0), l.slice(1).join(' '));
