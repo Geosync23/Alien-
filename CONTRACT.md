@@ -62,3 +62,8 @@ Pure sim code: test with plain node scripts and measure ms. Prefix your test pag
 | F Heavy | heavy/* : `Heavy` (sim side), `HeavyRenderer` |
 - `ctx.tex` (TextureLibrary, may be undefined in test pages, so guard) exposes tiling PBR-ish detail textures as sampler2DArray; makeWorldMaterial materials get GLSL helpers from it. API is documented at the top of render/textures.js.
 - `world.heavy` / `snap.heavy`: Float32Array MAX_HEAVY*HEAVY_STRIDE. Commands: colossus, bombers, fleet, artillery.
+| who | files |
+|---|---|
+| G Presentation | audio/*, core/cinema.js, core/camera.js, ui.js, index.html |
+| H Landmarks | landmarks/* (`LandmarkRenderer`, optional pure `landmarks/place.js`) |
+| R Reviewer | reads everything, edits nothing in src |

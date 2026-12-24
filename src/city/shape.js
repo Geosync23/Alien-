@@ -25,7 +25,7 @@ function coastD(x, z) { let m = 1e9, sg = 1; for (let i = 1; i < COASTS.length; 
 export function shoreDist(x, z) { return Math.min(polyD(RIVER, x, z), polyD(RIVER2, x, z), coastD(x, z)); }
 export function lakeDist(x, z) { const ax = (x - LAKE.x) / LAKE.rx, az = (z - LAKE.z) / LAKE.rz; return (Math.sqrt(ax * ax + az * az) - 1 + (Math.sin(Math.atan2(az, ax) * 3 + 1) * .12)) * LAKE.rz; }
 export function pierDist(x, z) { let m = -1e9; for (const p of PIERS) { const dx = Math.abs(x - p.x) - p.hx, dz = Math.abs(z - p.z) - p.hz; const d = -(Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) + Math.min(Math.max(dx, dz), 0)); if (d > m) m = d; } const i = ISLET.r - Math.hypot(x - ISLET.x, z - ISLET.z) * (1 + .12 * Math.sin(3 * Math.atan2(z - ISLET.z, x - ISLET.x))); return Math.max(m, i); }
-export const SITES = { spire: { x: 30, z: -60, r: 58 }, capitol: { x: -1010, z: -62, r: 135 }, stadium: { x: 1505, z: -640, r: 150 }, station: { x: 285, z: -640, r: 98 }, cathedral: { x: 830, z: -270, r: 52 } };
+export const SITES = { spire: { x: 30, z: -60, r: 58 }, capitol: { x: -1010, z: -62, r: 135 }, stadium: { x: 1505, z: -640, r: 150 }, station: { x: 285, z: -640, r: 98 }, cathedral: { x: 846, z: -275, r: 50 } };
 export const QW = 9; // hard shores: terrain drops to the bed this far behind the quay wall; the promenade cap (DECK) spans the gap
 const g2 = (x, z, cx, cz, s) => Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (s * s));
 // natural terrain, before road grading. wd = distance to any water
@@ -57,7 +57,7 @@ export const ART = [
   { name: 'west', hw: 11, lanes: 2, pr: 1, pts: [[-1275, -62], [-1500, -40], [-1800, 60], [-2200, 40]] },
   { name: 'capN', hw: 9, lanes: 1, pr: 1, pts: [[-862, -62], [-850, -190], [-930, -260], [-1060, -275], [-1240, -260]] },
   { name: 'capS', hw: 9, lanes: 1, pr: 1, pts: [[-862, -62], [-850, 66], [-930, 136], [-1060, 150], [-1285, 130]] },
-  { name: 'islandspine', hw: 8, lanes: 1, pr: 1, pts: [[700, -700], [800, -520], [755, -270], [860, -90], [780, 160]] },
+  { name: 'islandspine', hw: 8, lanes: 1, pr: 1, pts: [[700, -700], [800, -520], [748, -275], [860, -90], [780, 160]] },
   { name: 'eastspine', hw: 9, lanes: 1, pr: 1, pts: [[1880, -2200], [1870, -1500], [1890, -900], [1860, -300], [1900, 300], [1850, 900], [1870, 1380]] },
   { name: 'hillA', hw: 7, lanes: 1, pr: 1, pts: [[-1270, 200], [-1560, -160], [-1600, -480], [-1480, -760], [-1560, -1050], [-1880, -1120], [-2200, -980]] },
   { name: 'hillB', hw: 7, lanes: 1, pr: 1, pts: [[-560, -1500], [-860, -1420], [-1080, -1560], [-1280, -1500], [-1500, -1620], [-1480, -1850], [-1560, -2200]] },
