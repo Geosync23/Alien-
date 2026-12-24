@@ -1,1 +1,17 @@
-{"name":"invasion","version":"0.1.0","type":"module","private":true,"scripts":{"build":"node tools/build.mjs"},"dependencies":{"three":"^0.188.0"},"devDependencies":{"esbuild":"^0.28.2"}}
+{
+  "name": "invasion",
+  "version": "2.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "shot": "node tools/shot.mjs",
+    "check": "SKY_MAP=classic node test/lead_cmd.mjs && SKY_MAP=classic node test/lead_clear.mjs && SKY_MAP=classic node test/lead_crater.mjs && SKY_MAP=classic node test/lead_badbin.mjs && SKY_MAP=metro node test/lead_pick.mjs && SKY_MAP=mega node test/lead_pick.mjs"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

@@ -1,3 +1,5 @@
+> **Historical document.** This was the working contract between the builders of releases 1 and 2, written in stages, with later sections overriding earlier ones. For the current state read `CLAUDE.md` and `docs/`.
+
 # SKYFALL: alien invasion battle simulation (Three.js r188, WebGL2, no engine)
 
 A spectator battle sim that will later become a game. A huge, dense, non-grid coastal city; Independence-Day-size motherships arrive and fire a city-killing beam;
