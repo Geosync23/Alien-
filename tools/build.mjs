@@ -1,0 +1,8 @@
+// node tools/build.mjs            -> dist/index.html (single file, worker inlined)
+import * as esbuild from 'esbuild'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const workerPlugin = { name: 'worker', setup(b) { b.onResolve({ filter: /^worker:/ }, a => ({ path: path.resolve(a.resolveDir, a.path.slice(7)), namespace: 'wk' }));
+  b.onLoad({ filter: /.*/, namespace: 'wk' }, async a => { const r = await esbuild.build({ entryPoints: [a.path], bundle: true, write: false, format: 'iife', minify: !!b.initialOptions.minify, target: 'es2022', absWorkingDir: root }); return { contents: 'export default ' + JSON.stringify(r.outputFiles[0].text), loader: 'js' }; }); } };
+export async function bundle(entry, minify = false) { const r = await esbuild.build({ entryPoints: [path.resolve(root, entry)], bundle: true, write: false, format: 'iife', minify, target: 'es2022', plugins: [workerPlugin], absWorkingDir: root, logLevel: 'silent', nodePaths: [path.join(root, 'node_modules')] }); return r.outputFiles[0].text; }
+export function html(js, tpl) { return tpl.replace('<!--SCRIPT-->', () => '<script>' + js.replace(/<\/script/g, '<\\/script') + '</script>'); }
+if (process.argv[1] === fileURLToPath(import.meta.url)) { const js = await bundle('src/main.js', true); const out = html(js, fs.readFileSync(path.join(root, 'src/index.html'), 'utf8')); fs.mkdirSync(path.join(root, 'dist'), { recursive: true }); fs.writeFileSync(path.join(root, 'dist/index.html'), out); console.log('dist/index.html', (out.length / 1024 | 0) + ' KB'); }

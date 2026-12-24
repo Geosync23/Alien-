@@ -1,0 +1,32 @@
+// Shadow pass + HDR scene target + bloom + tonemap. Owned by the lead.
+import * as THREE from 'three';
+import { SHADOW_LAYER } from './material.js';
+export class ShadowPass {
+  constructor(renderer, env) { this.r = renderer; this.env = env; const s = this.size = env.quality.shadow; const d = new THREE.DepthTexture(s, s, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter;
+    this.rt = new THREE.WebGLRenderTarget(s, s, { depthTexture: d, depthBuffer: true, generateMipmaps: false }); this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 4000); this.cam.layers.set(SHADOW_LAYER); env.u.uShadowTex.value = d; env.u.uShadowTexel.value = 1 / s; this.v = new THREE.Vector3(); }
+  render(scene, focus, extent) { const c = this.cam, sun = this.env.u.uSunDir.value, r = this.r; extent = Math.pow(2, Math.ceil(Math.log2(extent) * 4) / 4); // quantised to avoid shimmer
+    c.left = c.bottom = -extent; c.right = c.top = extent; c.near = 1; c.far = extent * 2 + 3000; c.updateProjectionMatrix(); c.position.copy(focus).addScaledVector(sun, extent + 1400); c.lookAt(focus); c.updateMatrixWorld(true);
+    const t = extent * 2 / this.size, v = this.v.copy(focus).applyMatrix4(c.matrixWorldInverse); const dx = v.x % t, dy = v.y % t; // snap to texels in light space
+    const o = this.v.set(0, 0, 0).applyMatrix4(c.matrixWorldInverse); const sx = Math.round(o.x / t) * t - o.x, sy = Math.round(o.y / t) * t - o.y; c.translateX(-sx); c.translateY(-sy); c.updateMatrixWorld(true);
+    this.env.u.uShadowMat.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); this.env.u.uShadowBias.value = .5 * t / (c.far - c.near) * 2.2 + .00003;
+    const sw = []; scene.traverseVisible(m => { if (m.userData.cast && m.material?.userData?.depth) { sw.push(m, m.material); m.material = m.material.userData.depth; } });
+    const old = r.getRenderTarget(); r.setRenderTarget(this.rt); r.clear(); const bg = scene.background; scene.background = null; r.render(scene, c); scene.background = bg; r.setRenderTarget(old); for (let i = 0; i < sw.length; i += 2) sw[i].material = sw[i + 1]; this.env.u.uShadowOn.value = 1; }
+}
+const VS = `out vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }`;
+export class Post {
+  constructor(renderer, quality, env) { this.r = renderer; this.q = quality; this.env = env; this.scene = new THREE.Scene(); this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 2, 0, 0, 2]), 2)); this.quad = new THREE.Mesh(g); this.quad.frustumCulled = false; this.scene.add(this.quad);
+    const M = (fs, u, ex = {}) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms: u, vertexShader: VS, fragmentShader: 'precision highp float; in vec2 v; layout(location=0) out vec4 o;' + fs, ...ex });
+    this.down = M(`uniform sampler2D t; uniform vec2 px; uniform float first; void main(){ vec3 c=texture(t,v).rgb*.25; c+=(texture(t,v+px*vec2(1,1)).rgb+texture(t,v+px*vec2(-1,1)).rgb+texture(t,v+px*vec2(1,-1)).rgb+texture(t,v+px*vec2(-1,-1)).rgb)*.1875; if(first>.5){ float l=max(c.r,max(c.g,c.b)); c*=smoothstep(.95,2.6,l); c=min(c,vec3(14.)); } o=vec4(c,1.); }`, { t: { value: null }, px: { value: new THREE.Vector2() }, first: { value: 0 } });
+    this.up = M(`uniform sampler2D t; uniform vec2 px; uniform float k; void main(){ vec3 c=texture(t,v).rgb*4.; c+=(texture(t,v+px*vec2(1,0)).rgb+texture(t,v-px*vec2(1,0)).rgb+texture(t,v+px*vec2(0,1)).rgb+texture(t,v-px*vec2(0,1)).rgb)*2.; c+=texture(t,v+px).rgb+texture(t,v-px).rgb+texture(t,v+px*vec2(1,-1)).rgb+texture(t,v+px*vec2(-1,1)).rgb; o=vec4(c/16.*k,1.); }`, { t: { value: null }, px: { value: new THREE.Vector2() }, k: { value: 1 } }, { blending: THREE.AdditiveBlending, transparent: true });
+    this.final = M(`uniform sampler2D t,b; uniform float bloom,flash,exposure,time,sat,ca; uniform vec2 res;
+ vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
+ void main(){ vec2 q=v-.5; vec3 c; if(ca>.0){ vec2 k=q*dot(q,q)*ca; c=vec3(texture(t,v+k).r,texture(t,v).g,texture(t,v-k).b);} else c=texture(t,v).rgb; c+=texture(b,v).rgb*bloom; c*=exposure; c*=1.-dot(q,q)*.55; c+=flash*vec3(1.,.95,.85); c=aces(c); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,sat); c=mix(c,c*vec3(.93,1.,1.06)+vec3(.0,.004,.012),(1.-l)*.5); c=pow(c,vec3(1./2.2)); c+=(fract(sin(dot(gl_FragCoord.xy+time,vec2(12.9898,78.233)))*43758.5453)-.5)/150.; o=vec4(c,1.); }`, { t: { value: null }, b: { value: null }, bloom: { value: .85 }, flash: { value: 0 }, exposure: { value: .92 }, time: { value: 0 }, sat: { value: 1.08 }, ca: { value: .004 }, res: { value: new THREE.Vector2() } });
+    this.levels = []; }
+  setSize(w, h) { this.dispose(); const o = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, generateMipmaps: false, depthBuffer: false }; const dt = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
+    this.main = new THREE.WebGLRenderTarget(w, h, { ...o, depthBuffer: true, depthTexture: this.q.msaa ? undefined : dt, samples: this.q.msaa }); let a = w, b = h; for (let i = 0; i < 6; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.levels.push(new THREE.WebGLRenderTarget(a, b, o)); } this.w = w; this.h = h; }
+  dispose() { this.main?.dispose(); this.levels.forEach(l => l.dispose()); this.levels = []; }
+  pass(m, rt) { this.quad.material = m; this.r.setRenderTarget(rt); this.r.render(this.scene, this.cam); }
+  render(scene, camera, flash = 0) { const r = this.r; r.autoClear = false; r.setRenderTarget(this.main); r.clear(); r.render(scene, camera); this.compose(flash); }
+  compose(flash) { let src = this.main; const L = this.levels, d = this.down.uniforms, u = this.up.uniforms; if (this.q.bloom) { for (let i = 0; i < L.length; i++) { d.t.value = src.texture; d.px.value.set(1 / src.width, 1 / src.height); d.first.value = i ? 0 : 1; this.pass(this.down, L[i]); src = L[i]; } for (let i = L.length - 1; i > 0; i--) { u.t.value = L[i].texture; u.px.value.set(1 / L[i].width, 1 / L[i].height); u.k.value = .8; this.pass(this.up, L[i - 1]); } }
+    const f = this.final.uniforms; f.t.value = this.main.texture; f.b.value = L[0].texture; f.flash.value = flash; f.time.value = this.env.u.uTime.value % 10; f.res.value.set(this.w, this.h); this.pass(this.final, null); }
+}

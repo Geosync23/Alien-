@@ -1,0 +1,8 @@
+// Example test page: engine + placeholder city as instanced boxes. Copy this pattern.
+import * as THREE from 'three'; import { createEngine } from '../src/core/engine.js'; import { generateCity } from '../src/city/gen.js'; import { groundHeight } from '../src/shared/cityutil.js'; import { CW, CH, HALF } from '../src/shared/const.js';
+const E = createEngine({ quality: 'med', dpr: 1 }), city = generateCity(7), { env, scene } = E; E.rig.heightAt = (x, z) => groundHeight(city, x, z);
+const B = city.buildings, m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), E.makeWorldMaterial({ env, surface: 's.albedo=vec3(.5,.45,.4);' }), B.count); const o = new THREE.Object3D(); for (let i = 0; i < B.count; i++) { o.position.set(B.x[i], B.y[i], B.z[i]); o.rotation.y = B.rot[i]; o.scale.set(B.nx[i] * CW, B.ny[i] * CH, B.nz[i] * CW); o.updateMatrix(); m.setMatrixAt(i, o.matrix); } m.frustumCulled = false; E.castShadow(m); scene.add(m);
+const g = new THREE.PlaneGeometry(4096, 4096, 512, 512).rotateX(-Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, groundHeight(city, p.getX(i), p.getZ(i))); g.computeVertexNormals(); const gm = new THREE.Mesh(g, E.makeWorldMaterial({ env, surface: 's.albedo=vec3(.2)*(.8+.4*fbm2(wpos.xz*.1));' })); scene.add(gm);
+env.stamp(100, 100, 120, 1, 1, 0); env.addLight(100, 60, 100, 300, 20, 9, 3, 1e9); env.u.uShip.value[0].set(-600, 700, -600, 520);
+const q = new URLSearchParams(location.search); E.rig.set({ x: +(q.get('x') || 0), z: +(q.get('z') || 0), dist: +(q.get('d') || 1500), yaw: +(q.get('yaw') || .8), pitch: +(q.get('p') || .62) }, true);
+window.__step = async t => { for (let i = 0; i < 3; i++) E.frame(.016); }; E.frame(.016); E.frame(.016); window.__ready = true;
