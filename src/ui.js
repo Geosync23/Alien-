@@ -37,7 +37,7 @@ export function createUI(h) {
 
   // ---- film mode: the interface steps back until the screen is touched
   let pk = 0; const peek = () => { body.classList.add('peek'); clearTimeout(pk); pk = setTimeout(() => body.classList.remove('peek'), 3600); }; addEventListener('skyfall-film', e => { body.classList.toggle('film', e.detail); press('#t-film', e.detail); if (e.detail) { sheet(false); U.menu(); clearTimeout(pk); body.classList.remove('peek'); } }); addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && body.classList.contains('film') && Math.abs(e.movementX) + Math.abs(e.movementY) > 3) peek(); }, { passive: true });
-  const shown = {}; addEventListener('skyfall-counts', e => { for (const c of COMMANDS) { if (!c[4].length) continue; let n = 0; for (const k of c[4]) n += e.detail[k]; if (shown[c[1]] === n) continue; shown[c[1]] = n; $('.n', cmdBtn(c[1])).textContent = n ? (n > 9999 ? Math.round(n / 1000) + 'k' : fmt(n)) : ''; } });
+  const shown = {}; addEventListener('skyfall-counts', e => { for (const c of COMMANDS) { if (!c[4].length) continue; let n = 0; for (const k of c[4]) n += e.detail[k]; if (shown[c[1]] === n) continue; shown[c[1]] = n; $('.n', cmdBtn(c[1])).textContent = n ? (n > 9999 ? Math.round(n / 1000) + 'k' : n > 999 ? (n / 1000).toFixed(1) + 'k' : n) : ''; } });
 
   // ---- opening
   const opening = () => $('#open').classList.contains('on'); const begin = watch => { $('#open').classList.remove('on'); body.classList.remove('intro'); if (watch) { if (h.watch) h.watch(); else { h.auto(); h.film(); } } else { h.take?.(); tab('al'); body.classList.add('start'); say('Call in a mothership to begin'); } }; $('#o-watch').onclick = () => begin(true); $('#o-take').onclick = () => begin(false);

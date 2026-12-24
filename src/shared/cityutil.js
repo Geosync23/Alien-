@@ -1,5 +1,5 @@
 // Pure helpers over the city data. Shared by worker and renderer so both sides agree exactly.
-import { HALF, CW, CH, M } from './const.js';
+import { HALF, CW, CH, M, SEG } from './const.js';
 // Terrain: regular grid, two triangles per cell split along the (0,0)-(1,1) diagonal — MATCH THIS in the ground mesh.
 export function groundHeight(city, x, z) {
   const t = city.terrain, n = t.n; let fx = (x + HALF) / t.cell, fz = (z + HALF) / t.cell;
@@ -14,10 +14,13 @@ export function surfaceHeight(city, x, z) { const m = city.mask, n = m.n; const 
 export function applyCrater(city, x, z, r, depth) { const t = city.terrain, n = t.n, c = t.cell; const R = r * 1.5;
   const x0 = Math.max(0, Math.ceil((x - R + HALF) / c)), x1 = Math.min(n - 1, Math.floor((x + R + HALF) / c)), z0 = Math.max(0, Math.ceil((z - R + HALF) / c)), z1 = Math.min(n - 1, Math.floor((z + R + HALF) / c));
   for (let iz = z0; iz <= z1; iz++) for (let ix = x0; ix <= x1; ix++) { const d = Math.hypot(ix * c - HALF - x, iz * c - HALF - z) / r; if (d >= 1.5) continue;
-    t.h[iz * n + ix] += d < 1 ? -depth * (1 - d * d) + depth * .12 * d * d : depth * .12 * (1.5 - d) * 2; }
+    const k = iz * n + ix, o = t.h[k]; t.h[k] = Math.max(o + (d < 1 ? -depth * (1 - d * d) + depth * .12 * d * d : depth * .12 * (1.5 - d) * 2), Math.min(o, -6)); } // repeated strikes stop at -6 m
+
   return [x0, z0, x1, z1]; }
 // building-local <-> world. Local origin = footprint centre at base; cell (ix,iy,iz) spans [ix*CW - nx*CW/2, ...]
 export function toLocal(B, b, x, z, out) { const c = Math.cos(B.rot[b]), s = Math.sin(B.rot[b]), dx = x - B.x[b], dz = z - B.z[b]; out[0] = dx * c - dz * s; out[1] = dx * s + dz * c; return out; }
 export function toWorld(B, b, lx, lz, out) { const c = Math.cos(B.rot[b]), s = Math.sin(B.rot[b]); out[0] = B.x[b] + lx * c + lz * s; out[1] = B.z[b] - lx * s + lz * c; return out; }
 export function cellIndex(B, b, ix, iy, iz) { return ix + B.nx[b] * (iz + B.nz[b] * iy); }
+// renderer-side twin of Destruct.breakSeg's mask change: a broken bridge/highway span no longer carries anything
+export function clearDeck(city, i) { const S = city.segs, m = city.mask; if (S.kind[i] !== SEG.BRIDGE && S.kind[i] !== SEG.HIGHWAY) return; const s = Math.sin(S.rot[i]), c = Math.cos(S.rot[i]), L = S.len[i] / 2, W = S.width[i] / 2; for (let a = -L; a <= L; a += 2) for (let b = -W; b <= W; b += 2) { const x = S.x[i] + s * a + c * b, z = S.z[i] + c * a - s * b, ix = ((x + HALF) / m.cell) | 0, iz = ((z + HALF) / m.cell) | 0; if (ix < 0 || iz < 0 || ix >= m.n || iz >= m.n) continue; const k = iz * m.n + ix; if (m.kind[k] === M.DECK) m.kind[k] = groundHeight(city, x, z) < (city.waterLevel || 0) ? M.WATER : M.ROAD; } }
 export { CW, CH, HALF };
