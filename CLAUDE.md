@@ -16,6 +16,7 @@ Browser alien-invasion battle simulator. Three.js r188 + WebGL2, plain JavaScrip
 | Buildings and destruction | `docs/STRUCTURES.md` |
 | Landmarks and military bases | `docs/LANDMARKS_AND_BASES.md` |
 | Combat, ground war, motherships, auto battle, commands | `docs/SIMULATION.md` |
+| Defense mode: rules, economy, morale, alien commander | `docs/DEFENSE_MODE.md` |
 | Colossus, bombers, fleet, artillery | `docs/HEAVY_UNITS.md` |
 | Unit models, mothership look, explosions, particles | `docs/UNITS_AND_FX.md` |
 | Engine, materials, lighting, quality tiers, frame pacing | `docs/RENDERING.md` |
@@ -30,7 +31,7 @@ npm run check                    # quick node checks, about a minute
 npm run shot -- src/main.js shots/x --q "test&quality=med&map=mega&usebin&cmd=auto" --at 45 --size 960x540     # screenshot; needs Playwright + Chromium
 SKY_MAP=mega node test/lead_big.mjs 120      # auto battle in node: balance, tick time, NaN check
 ```
-Maps: `classic` (4 km), `metro` (9 km), `mega` (13 km, default). Page: `?map=`; node: `SKY_MAP=`. The map size is fixed at module load.
+Maps: `classic` (4 km), `metro` (9 km), `capital` (11 km), `mega` (13 km, default). Page: `?map=`; node: `SKY_MAP=`. The map size is fixed at module load.
 
 ## Rules that prevent breakage
 1. The simulation (`src/sim`, `src/structures/destruct.js`, `src/heavy/sim.js`, generators) must stay free of THREE and DOM: it runs in a Web Worker and in node.
@@ -38,7 +39,7 @@ Maps: `classic` (4 km), `metro` (9 km), `mega` (13 km, default). Page: `?map=`; 
 3. Commands are queued and applied inside `World.step()`. Never emit events outside a step: they are wiped.
 4. Snapshot buffers are pooled. Valid while `curr`, then while `prev`, then overwritten. Loop to `n`, never to `ev.length`.
 5. Map-size constants come from `src/shared/const.js` (`WORLD`, `HALF`, `MASK_N`, `TERRAIN_N`). `MASK_N` is not a power of two on the big maps. Use `surfaceHeight()`, not `groundHeight()`, for feet, wheels and cameras.
-6. Classic seed 7 output must stay byte-identical (`SKY_MAP=classic node test/a_hash.mjs`). Metro and mega ship as frozen files in `assets/`; after any generator change, re-bake both the city and the landmark placement (`docs/RELEASING.md`).
+6. Classic seed 7 output must stay byte-identical (`SKY_MAP=classic node test/a_hash.mjs`). Metro, capital and mega ship as frozen files in `assets/`; after any generator change, re-bake both the city and the landmark placement (`docs/RELEASING.md`).
 7. Shaders must be valid on strict phone GLES: no `pow` of a possibly negative base, no implicit int/float mixing, no non-constant sampler indexing, at most 16 samplers.
 8. Node commands default to the `mega` map: set `SKY_MAP` explicitly.
 9. Beware one-line files: many modules use long lines, so a `//` comment inserted mid-line silently disables the rest of it. Use `/* */`, and run the code after every edit.

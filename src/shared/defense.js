@@ -18,6 +18,7 @@ export const SITE = {
   port:     { name: 'Port',             morale: 6,  inc: { supplies: 60 } },
   uplink:   { name: 'Orbital uplink',   morale: 6,  inc: {} },               // lost: orbital laser cooldown doubles
   base:     { name: 'Military base',    morale: 9,  inc: { manpower: 35, supplies: 30 } } };
+export const SITE_INCOME = { supplies: 200, power: 90, manpower: 170 }; // total per minute of all sites together; each map's sites are scaled to this
 export const DIFF = {
   easy:   { name: 'Recruit',   ships: 1, orbitalAt: 150, orbitalCd: 70,  nukeAt: 240, nukeCd: 180, alien: .65, income: 1.3,  morale: 85, first: 75 },
   normal: { name: 'Commander', ships: 2, orbitalAt: 200, orbitalCd: 90,  nukeAt: 300, nukeCd: 220, alien: 1,   income: 1,    morale: 75, first: 60 },

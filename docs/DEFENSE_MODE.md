@@ -11,6 +11,8 @@ The player defends the city against an alien commander run by the computer. Rule
 7. **Morale** (0 to 100) falls when key sites, bases and districts are lost and when the beam fires; rises when motherships are hit or destroyed and when battles are won. Low morale cuts income.
 8. **Defeat**: morale reaches zero. Once the destroyed share of the city passes `CITY_LIMIT`, morale collapses quickly. **Victory**: every mothership of the invasion is destroyed.
 
+Site incomes in `SITE` are relative: each map's total is scaled to `SITE_INCOME`. Sites that are buildings lose health with their cells; landmarks through `LandmarkFall`; bases also through the combat side; any site also wears down while alien troops hold it.
+
 ## Commands
 `{cmd:'defense', difficulty}` start (puts the sim into planning); `{cmd:'setup', on:false}` begin. All ordinary human commands work and are charged; `orbital` without a point aims at the weakest mothership. Refused orders change nothing and report a reason. Alien commands from the player are refused.
 New in every mode: `{cmd:'moveShip', x, z}` reposition the nearest mothership; `{cmd:'nuke', x?, z?}`.
