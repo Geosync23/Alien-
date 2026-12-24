@@ -10,7 +10,7 @@ export class Director {
     this.heavyT -= dt; if (this.heavyT <= 0) { const r = w.rng(); w.command({ cmd: r < .34 && n ? 'colossus' : r < .62 ? 'bombers' : r < .82 ? 'artillery' : 'fleet' }); this.heavyT = 28 + w.rng() * 24; }
     if (this.ship2 <= 0 && n < MAX_SHIPS) { w.command({ cmd: 'mothership' }); this.ship2 = 130; }
     if (this.t < this.next) return; this.next = this.t + 5; const c = w.combat.counts; if (!c) return; const cap = w.caps, f = k => c[k] / cap[k];
-    if (ready && f(K.A_FIGHTER) < .4) w.command({ cmd: 'fighters' }); else if (f(K.H_JET) < .45) w.command({ cmd: 'jets' });
-    if (f(K.A_TROOP) < .3 && n) w.command({ cmd: 'alienGround' }); if (f(K.H_TROOP) < .35) w.command({ cmd: 'troops' }); if (f(K.H_TANK) < .35) w.command({ cmd: 'armor' }); if (f(K.H_HELI) < .3) w.command({ cmd: 'helis' }); if (f(K.A_GUNSHIP) < .25 && n) w.command({ cmd: 'gunships' }); if (f(K.H_AA) < .3) w.command({ cmd: 'aa' });
+    if (ready && f(K.A_FIGHTER) < .55) w.command({ cmd: 'fighters' }); else if (f(K.H_JET) < .55) w.command({ cmd: 'jets' });
+    if (f(K.A_TROOP) < .55 && n) w.command({ cmd: 'alienGround' }); if (f(K.H_TROOP) < .55) w.command({ cmd: 'troops' }); if (f(K.H_TANK) < .5) w.command({ cmd: 'armor' }); if (f(K.H_HELI) < .4) w.command({ cmd: 'helis' }); if (f(K.A_GUNSHIP) < .4 && n) w.command({ cmd: 'gunships' }); if (f(K.H_AA) < .3) w.command({ cmd: 'aa' });
     if (n === 0) { this.ship2 = Math.min(this.ship2, 45); if (!this.won) { this.won = 1; w.emit(EV.CALLOUT, MSG.HUMANS_WIN); } } else this.won = 0; }
 }

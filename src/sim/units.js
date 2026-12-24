@@ -53,6 +53,7 @@ export class Units {
       if (t === 0) { if (this.gen[i] === this.qg[q] && this.st[i] === 1) this.hurt(i, this.qd[q], this.qx[q], this.qy[q], this.qz[q]); }
       else if (t === 1) this.boom(this.qx[q], this.qy[q], this.qz[q], this.qr[q], this.qd[q], this.qb[q], this.qa[q], this.qc[q]);
       else if (t === 2) this.spark(this.qx[q], this.qy[q], this.qz[q], this.qr[q], this.qb[q]);
+      else if (t === 4) this.world.combat.heavies.hit(i, this.qd[q], this.qx[q], this.qy[q], this.qz[q]);
       else if (t === 3) this.world.combat.air.shipHit(i, this.qd[q], this.qx[q], this.qy[q], this.qz[q]);
       this.qn[q] = this.qf; this.qf = q; q = nx; } }
   spark(x, y, z, size, mat) { if (this.sparkN++ < 200) this.emit(EV.SPARK, x, y, z, size, mat); }

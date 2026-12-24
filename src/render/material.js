@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { HALF } from '../shared/const.js';
 import { NLIGHT, NSHIP } from './env.js';
+import { DETAIL_GLSL } from './textures.js';
 export const NOISE_GLSL = `
 float hash11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float hash21(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
@@ -9,32 +10,53 @@ vec3 hash33(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);ret
 float noise2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash21(i),hash21(i+vec2(1,0)),f.x),mix(hash21(i+vec2(0,1)),hash21(i+vec2(1,1)),f.x),f.y);}
 float fbm2(vec2 p){return noise2(p)*.5+noise2(p*2.03+7.1)*.27+noise2(p*4.1+3.7)*.15+noise2(p*8.3)*.08;}
 `;
+// Same functions, but value noise is one bilinear read of a 256² white-noise texture. Used by every world fragment shader.
+export const NOISE_TEX_GLSL = NOISE_GLSL.slice(0, NOISE_GLSL.indexOf('float noise2(')) + `uniform highp sampler2D uNoiseTex;
+float noise2(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return textureLod(uNoiseTex,(mod(i,256.)+f+.5)/256.,0.).r; }
+float fbm2(vec2 p){return noise2(p)*.5+noise2(p*2.03+7.1)*.27+noise2(p*4.1+3.7)*.15+noise2(p*8.3)*.08;}
+`;
 export const ENV_PARS = `
-uniform float uTime,uNight,uFogDensity,uShadowOn,uShadowTexel,uShadowBias; uniform vec3 uSunDir,uSunColor,uSkyColor,uGroundColor,uFogColor,uFogSun,uCam;
-uniform mat4 uShadowMat; uniform highp sampler2DShadow uShadowTex; uniform vec4 uLightPos[${NLIGHT}]; uniform vec3 uLightCol[${NLIGHT}]; uniform vec4 uShip[${NSHIP}]; uniform vec4 uShipGlow[${NSHIP}]; uniform sampler2D uScorch; uniform vec4 uWave;
+uniform float uTime,uNight,uFogDensity,uShadowOn,uShadowOn2,uShadowTexel,uShadowBias,uFieldOn,uCloudCover; uniform vec3 uSunDir,uSunColor,uSkyColor,uGroundColor,uFogColor,uFogSun,uCam; uniform int uLightN;
+uniform mat4 uShadowMat,uShadowMat2; uniform highp sampler2DShadow uShadowTex; uniform highp sampler2DShadow uShadowTex2; uniform vec4 uShadowInfo,uCloud,uSmoke,uLightMapXf,uFx; uniform vec4 uLightPos[${NLIGHT}]; uniform vec3 uLightCol[${NLIGHT}]; uniform vec4 uShip[${NSHIP}]; uniform vec4 uShipGlow[${NSHIP}]; uniform sampler2D uScorch; uniform highp sampler2D uFieldTex; uniform highp sampler2D uLightMap; uniform sampler2D uCloudTex; uniform vec4 uWave;
+`;
+// Height fog (exact integral along the ray), warm scattering toward the sun, plus a low smoke layer that thickens as the city burns.
+const FOG_FN = `
+float e_hf(float a, float b, float k){ a=max(a,0.)*k; b=max(b,0.)*k; float d=b-a; return abs(d)<.01?exp(-a):(exp(-a)-exp(-b))/d; }
+vec4 fogAt(vec3 w){ vec3 d=w-uCam; float L=length(d); vec3 r=d/max(L,1e-3); float m=max(dot(r,uSunDir),0.); float t=max(0.,L-40.)*uFogDensity*(.3+1.05*e_hf(uCam.y,w.y,.0024)), k=max(0.,L-25.)*uSmoke.w*e_hf(uCam.y,w.y,.0062); vec3 sc=mix(uFogColor,uFogSun,m*m*m*m*m*.75), sm=uSmoke.rgb*(.75+.9*m*m*m); return vec4(mix(sc,sm,k/(t+k+1e-5)),1.-exp(-t-k)); }
 `;
 export const LIGHT_GLSL = `
 struct Surface{ vec3 albedo; vec3 emissive; vec3 normal; float rough; float metal; float ao; float alpha; float scorch; };
 float shipShade(vec3 w){ float s=1.; for(int i=0;i<${NSHIP};i++){ vec4 h=uShip[i]; if(h.w<=0.||w.y>h.y) continue; // project along the sun onto the hull plane
   float k=(h.y-w.y)/max(uSunDir.y,.15); vec2 q=w.xz+uSunDir.xz*k-h.xz; float d=length(q); s*=mix(.12,1.,smoothstep(h.w*.9,h.w*1.12,d)); } return s; }
 float shipSky(vec3 w){ float s=1.; for(int i=0;i<${NSHIP};i++){ vec4 h=uShip[i]; if(h.w<=0.||w.y>h.y) continue; float d=length(w.xz-h.xz); s*=mix(.5,1.,smoothstep(h.w*.4,h.w*1.9,d)); } return s; }
-float sunShadow(vec3 w, vec3 n){ if(uShadowOn<.5) return 1.; vec4 c=uShadowMat*vec4(w+n*.35,1.); vec3 p=c.xyz/c.w*.5+.5; vec2 e=abs(p.xy-.5); float edge=max(e.x,e.y); if(edge>.5||p.z>1.) return 1.;
-  p.z-=uShadowBias; float t=uShadowTexel; float s=texture(uShadowTex,p); 
+float e_sh2(vec3 w, vec3 n){ if(uShadowOn2<.5) return 1.; vec4 c=uShadowMat2*vec4(w+n*uShadowInfo.y*1.3,1.); vec3 p=c.xyz*.5+.5; vec2 e=abs(p.xy-.5); float edge=max(e.x,e.y); if(edge>.5||p.z>1.) return 1.; p.z-=uShadowInfo.w; float t=uShadowTexel*.6, s;
+  s=(uFx.y>.5)?.25*(texture(uShadowTex2,p+vec3(t,t*.4,0.))+texture(uShadowTex2,p+vec3(-t*.4,t,0.))+texture(uShadowTex2,p+vec3(-t,-t*.4,0.))+texture(uShadowTex2,p+vec3(t*.4,-t,0.))):texture(uShadowTex2,p); return mix(s,1.,smoothstep(.44,.5,edge)); }
+float sunShadow(vec3 w, vec3 n){ if(uShadowOn<.5) return 1.; float nl=clamp(dot(n,uSunDir),0.,1.); vec4 c=uShadowMat*vec4(w+n*uShadowInfo.x*(1.+1.6*(1.-nl)),1.); vec3 p=c.xyz*.5+.5; vec2 e=abs(p.xy-.5); float edge=max(e.x,e.y); if(edge>.5||p.z>1.) return e_sh2(w,n);
+  p.z-=uShadowInfo.z; float t=uShadowTexel; float s=texture(uShadowTex,p);
   #ifndef CHEAP
-  s=s*.2+.2*(texture(uShadowTex,p+vec3(t,t*.4,0.))+texture(uShadowTex,p+vec3(-t*.4,t,0.))+texture(uShadowTex,p+vec3(-t,-t*.4,0.))+texture(uShadowTex,p+vec3(t*.4,-t,0.)));
+  if(uFx.y>.5) s=s*.2+.2*(texture(uShadowTex,p+vec3(t,t*.4,0.))+texture(uShadowTex,p+vec3(-t*.4,t,0.))+texture(uShadowTex,p+vec3(-t,-t*.4,0.))+texture(uShadowTex,p+vec3(t*.4,-t,0.)));
   #endif
-  return mix(s,1.,smoothstep(.42,.5,edge)); }
-vec3 applyFog(vec3 col, vec3 w){ vec3 d=w-uCam; float L=length(d); vec3 r=d/L; float hf=exp(-max(0.,min(w.y,uCam.y))*.0022); float f=1.-exp(-L*uFogDensity*(.35+hf)); float sg=pow(max(dot(r,uSunDir),0.),5.); return mix(col,mix(uFogColor,uFogSun,sg*.75),f); }
+  if(edge>.44) s=mix(s,e_sh2(w,n),smoothstep(.44,.5,edge)); return s; }
+${FOG_FN}
+vec3 applyFog(vec3 col, vec3 w){ vec4 f=fogAt(w); return mix(col,f.rgb,f.a); }
 vec4 scorchAt(vec2 xz){ return texture(uScorch, xz/${(HALF * 2).toFixed(1)}+.5); }
+float cloudSun(vec3 w){ if(uCloud.w<=0.) return 1.; vec2 q=(w.xz+uSunDir.xz*((1100.-w.y)/max(uSunDir.y,.2)))*uCloud.z+uCloud.xy; float c=texture(uCloudTex,q).a; float k=.8-.34*uCloudCover; return 1.-uCloud.w*smoothstep(k,k+.2,c); }
+// how much sky a point sees, from the blurred city height raster: canyons and courtyards go dark, ruins open up
+float skyVis(vec3 w, vec3 n){ if(uFieldOn<.5) return 1.; vec4 h=texture(uFieldTex,(w.xz+n.xz*11.)/${(HALF * 2).toFixed(1)}+.5); float y=w.y+2.; return mix(.26,1.,1./(1.+.04*max(h.r-y,0.)+.012*max(h.g-y,0.))); }
+// what a mirror-ish surface sees: sky gradient, moving clouds, and the neighbouring skyline taken from the height raster
+vec3 skyMirror(vec3 R, vec3 w, float rough, float vis){ float up=max(R.y,0.), s=max(dot(R,uSunDir),0.); vec3 c=mix(mix(uFogColor,uFogSun,s*s*s*s*s*.75),uSkyColor*vec3(.62,.78,1.),1.-exp(-up*3.2)); vec3 g=uGroundColor*.7+uSunColor*.03;
+  if(uFx.x>.5&&rough<.55){ if(R.y>.02){ float cl=texture(uCloudTex,R.xz/(R.y+.22)*.11+uCloud.xy*2.).r; c=mix(c,uFogSun*(.35+.75*s*s)+uSkyColor*.35,smoothstep(.5,.72,cl)*.55*smoothstep(.02,.2,R.y)); }
+   if(uFieldOn>.5){ float D=R.y>.6?30.:95.; vec3 q=w+R*D; vec4 h=texture(uFieldTex,q.xz/${(HALF * 2).toFixed(1)}+.5); float o=smoothstep(-4.-18.*rough,6.+18.*rough,h.b-q.y); vec2 rs=normalize(R.xz+1e-4); vec3 b=mix(uSkyColor*.16+uGroundColor*.35,uSunColor*.15,max(0.,-dot(rs,uSunDir.xz))*smoothstep(-60.,40.,q.y-h.a-20.)); g=b; c=mix(c,b,o); } }
+  c=mix(g,c,smoothstep(-.08-.3*rough,.05+.3*rough,R.y)); return c*mix(.45,1.,vis)+uFogSun*pow(s,mix(90.,8.,rough))*(1.-rough)*1.4*vis; }
 vec3 shade(Surface s, vec3 w){
-  vec3 V=normalize(uCam-w), N=s.normal; float sh=sunShadow(w,N)*shipShade(w), sky=shipSky(w)*s.ao;
-  float nl=max(dot(N,uSunDir),0.); vec3 H=normalize(V+uSunDir); float nv=max(dot(N,V),.02);
+  vec3 V=normalize(uCam-w), N=s.normal; float vis=skyVis(w,N), ao=min(s.ao,vis), sky=shipSky(w)*ao; float nl=max(dot(N,uSunDir),0.); float sh=nl>0.?sunShadow(w,N)*shipShade(w)*cloudSun(w):0.;
+  vec3 H=normalize(V+uSunDir); float nv=max(dot(N,V),.02);
   float sp=exp2(10.*(1.-s.rough)+1.); float spec=pow(max(dot(N,H),0.),sp)*(sp+8.)*.04; vec3 f0=mix(vec3(.04),s.albedo,s.metal); vec3 fr=f0+(1.-f0)*pow(1.-nv,5.)*(1.-s.rough);
-  vec3 diff=s.albedo*(1.-s.metal*.85);
-  vec3 amb=mix(uGroundColor,uSkyColor,N.y*.5+.5)*sky; 
-  vec3 R=reflect(-V,N); vec3 envc=mix(uGroundColor*.8,mix(uFogColor,uSkyColor,clamp(R.y*1.6,0.,1.)),smoothstep(-.1,.15,R.y))*sky*1.2+uFogSun*pow(max(dot(R,uSunDir),0.),24.)*sh*(1.-s.rough);
-  vec3 c=diff*(uSunColor*nl*sh+amb)+uSunColor*fr*spec*nl*sh+envc*fr*(1.-s.rough*.8);
-  for(int i=0;i<NLIGHTS;i++){ vec3 l=uLightPos[i].xyz-w; float r=uLightPos[i].w; float d2=dot(l,l); if(d2>r*r) continue; float a=1.-d2/(r*r); a*=a; vec3 ln=l*inversesqrt(d2+.01); c+=(diff+.03)*uLightCol[i]*a*(max(dot(N,ln),0.)*.85+.15); }
+  vec3 diff=s.albedo*(1.-s.metal*.85); float side=dot(N.xz,uSunDir.xz);
+  vec3 amb=mix(uGroundColor,uSkyColor,N.y*.5+.5)*sky+uFogSun*(.13*max(side,0.)*sky)+uSunColor*((.5-.5*N.y)*.055*uSunDir.y*(.35+.65*ao)); // sky dome, warm horizon on the sun side, bounce off sunlit streets
+  vec3 c=diff*(uSunColor*nl*sh+amb)+uSunColor*fr*spec*nl*sh+skyMirror(reflect(-V,N),w,s.rough,vis)*shipSky(w)*fr*(1.-s.rough*.8);
+  for(int i=0;i<NLIGHTS;i++){ if(i>=uLightN) break; vec3 l=uLightPos[i].xyz-w; float r=uLightPos[i].w; float d2=dot(l,l); if(d2>r*r) continue; float a=1.-d2/(r*r); a*=a; vec3 ln=l*inversesqrt(d2+.01); c+=((diff+.03)*(max(dot(N,ln),0.)*.85+.15)+fr*pow(max(dot(N,normalize(V+ln)),0.),sp)*sp*.06)*uLightCol[i]*a; }
+  if(uLightMapXf.w>.5){ vec2 q=(w.xz-uLightMapXf.xy)*uLightMapXf.z; vec2 e=abs(q); float k=smoothstep(.5,.44,max(e.x,e.y)); if(k>0.){ vec4 m=texture(uLightMap,q+.5); float dy=m.a*100./max(m.r+m.g+m.b,1e-3)-w.y; c+=(diff+.03)*m.rgb*k*(.5+.4*N.y*clamp(dy*.2,-1.,1.))/(1.+dy*dy*.0009); } }
   for(int i=0;i<${NSHIP};i++){ vec4 h=uShip[i]; if(h.w<=0.||w.y>h.y) continue; vec3 l=vec3(h.x,h.y,h.z)-w; float d=length(l); float a=max(0.,1.-d/(h.w*3.)); c+=diff*uShipGlow[i].rgb*a*a*(max(dot(N,l/d),0.)*.8+.2); }
   if(uWave.z>=0.){ float d=length(w.xz-uWave.xy)-uWave.z; c+=(diff+.02)*vec3(9.,3.6,1.1)*uWave.w*exp(-abs(d)*.012); }
   return c+s.emissive;
@@ -65,10 +87,12 @@ void main(){ vec3 p=position; vec3 n=normal; mat4 M=modelMatrix;
   const u = { ...env.u, ...(o.uniforms || {}) }; const defines = { NLIGHTS: env.quality.lights, ...(env.quality.name === 'low' ? { CHEAP: 1 } : {}), ...(o.defines || {}) };
   const m = new THREE.ShaderMaterial({ name: o.name || 'world', glslVersion: THREE.GLSL3, uniforms: u, defines, side: o.side ?? THREE.FrontSide, vertexShader: vs(false), fragmentShader: `precision highp float; precision highp int;
 ${ENV_PARS}
-${NOISE_GLSL}
+${NOISE_TEX_GLSL}
+in vec3 vWP; in vec3 vWN;
 ${LIGHT_GLSL}
+${DETAIL_GLSL}
 ${io('in')}
-in vec3 vWP; in vec3 vWN; layout(location=0) out vec4 outColor; ${o.fragmentPars || ''}
+ layout(location=0) out vec4 outColor; ${o.fragmentPars || ''}
 void main(){ vec3 wpos=vWP; Surface s; s.albedo=vec3(.6); s.emissive=vec3(0.); s.rough=.8; s.metal=0.; s.ao=1.; s.alpha=1.; s.scorch=1.;
  s.normal=${o.flat ? 'normalize(cross(dFdx(vWP),dFdy(vWP)))' : 'normalize(vWN)'}; ${o.side === THREE.DoubleSide && !o.flat ? 'if(!gl_FrontFacing) s.normal=-s.normal;' : ''}
  ${o.surface || ''}
@@ -79,6 +103,7 @@ void main(){ vec3 wpos=vWP; Surface s; s.albedo=vec3(.6); s.emissive=vec3(0.); s
   return m;
 }
 export const SHADOW_LAYER = 1;
-export function castShadow(mesh, on = true) { mesh.userData.cast = on; if (on) mesh.layers.enable(SHADOW_LAYER); else mesh.layers.disable(SHADOW_LAYER); return mesh; }
+// near: cast only in the sharp near cascade (small or fast things whose shadow would be under a texel far away)
+export function castShadow(mesh, on = true, near = false) { mesh.userData.cast = on; mesh.userData.castNear = near; if (on) mesh.layers.enable(SHADOW_LAYER); else mesh.layers.disable(SHADOW_LAYER); return mesh; }
 // For unlit/transparent FX shaders: include FOG_GLSL to get applyFog-compatible fogging.
-export const FOG_GLSL = `uniform float uFogDensity; uniform vec3 uFogColor,uFogSun,uCam,uSunDir; float fogAmount(vec3 w){ float L=length(w-uCam); float hf=exp(-max(0.,min(w.y,uCam.y))*.0022); return 1.-exp(-L*uFogDensity*(.35+hf)); } vec3 fogColor(vec3 w){ vec3 r=normalize(w-uCam); return mix(uFogColor,uFogSun,pow(max(dot(r,uSunDir),0.),5.)*.75); }`;
+export const FOG_GLSL = `uniform float uFogDensity; uniform vec3 uFogColor,uFogSun,uCam,uSunDir; uniform vec4 uSmoke; ${FOG_FN} float fogAmount(vec3 w){ return fogAt(w).a; } vec3 fogColor(vec3 w){ return fogAt(w).rgb; }`;

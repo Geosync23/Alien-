@@ -1,0 +1,12 @@
+// Allocation-free 3x4 bone matrices in one big Float32Array (12 floats per bone, row major).
+export class Bones {
+  constructor(n) { this.n = n; this.d = new Float32Array(n * 12); this.base = 0; this.t = new Float32Array(12); }
+  euler(o, x, y, z, rx, ry, rz, s) { const a = Math.cos(rx), b = Math.sin(rx), c = Math.cos(ry), d = Math.sin(ry), e = Math.cos(rz), f = Math.sin(rz), ce = c * e, cf = c * f, de = d * e, df = d * f; o[0] = (ce + df * b) * s; o[1] = (de * b - cf) * s; o[2] = a * d * s; o[3] = x; o[4] = a * f * s; o[5] = a * e * s; o[6] = -b * s; o[7] = y; o[8] = (cf * b - de) * s; o[9] = (df + ce * b) * s; o[10] = a * c * s; o[11] = z; return o; }
+  set(i, x, y, z, rx = 0, ry = 0, rz = 0, s = 1) { const t = this.euler(this.t, x, y, z, rx, ry, rz, s), o = (this.base + i) * 12; for (let k = 0; k < 12; k++) this.d[o + k] = t[k]; }
+  child(p, i, x, y, z, rx = 0, ry = 0, rz = 0, s = 1) { const b = this.euler(this.t, x, y, z, rx, ry, rz, s), D = this.d, a = (this.base + p) * 12, o = (this.base + i) * 12; for (let r = 0; r < 12; r += 4) { const A = D[a + r], B = D[a + r + 1], C = D[a + r + 2], E = D[a + r + 3]; D[o + r] = A * b[0] + B * b[4] + C * b[8]; D[o + r + 1] = A * b[1] + B * b[5] + C * b[9]; D[o + r + 2] = A * b[2] + B * b[6] + C * b[10]; D[o + r + 3] = A * b[3] + B * b[7] + C * b[11] + E; } }
+  // columns X = Y x Z, Y (unit), Z (orthogonalised against Y); origin
+  aim(i, ox, oy, oz, yx, yy, yz, zx, zy, zz, s = 1) { let l = Math.hypot(yx, yy, yz) || 1; yx /= l; yy /= l; yz /= l; const k = zx * yx + zy * yy + zz * yz; zx -= yx * k; zy -= yy * k; zz -= yz * k; l = Math.hypot(zx, zy, zz); if (l < 1e-5) { zx = 0; zy = yz; zz = -yy; l = Math.hypot(zy, zz) || 1; } zx /= l; zy /= l; zz /= l; const xx = yy * zz - yz * zy, xy = yz * zx - yx * zz, xz = yx * zy - yy * zx, D = this.d, o = (this.base + i) * 12; D[o] = xx * s; D[o + 1] = yx * s; D[o + 2] = zx * s; D[o + 3] = ox; D[o + 4] = xy * s; D[o + 5] = yy * s; D[o + 6] = zy * s; D[o + 7] = oy; D[o + 8] = xz * s; D[o + 9] = yz * s; D[o + 10] = zz * s; D[o + 11] = oz; }
+  hide(i) { const o = (this.base + i) * 12; for (let k = 0; k < 12; k++) this.d[o + k] = 0; this.d[o + 7] = -9e3; }
+  pt(i, x, y, z, out) { const D = this.d, o = (this.base + i) * 12; out[0] = D[o] * x + D[o + 1] * y + D[o + 2] * z + D[o + 3]; out[1] = D[o + 4] * x + D[o + 5] * y + D[o + 6] * z + D[o + 7]; out[2] = D[o + 8] * x + D[o + 9] * y + D[o + 10] * z + D[o + 11]; return out; }
+  rest(i) { return Array.from(this.d.subarray((this.base + i) * 12, (this.base + i) * 12 + 12)); }
+}

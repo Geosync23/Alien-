@@ -1,0 +1,3 @@
+#!/bin/sh
+# g_sheet.sh out.png cols width files...
+o=$1; c=$2; w=$3; shift 3; n=$#; r=$(( (n + c - 1) / c )); i=""; for f in "$@"; do i="$i -i $f"; done; ffmpeg -v error -y $i -filter_complex "$(k=0; while [ $k -lt $n ]; do printf '[%d:v]scale=%d:-2,setsar=1[s%d];' $k $w $k; k=$((k+1)); done; k=0; while [ $k -lt $n ]; do printf '[s%d]' $k; k=$((k+1)); done; printf 'concat=n=%d:v=1:a=0,tile=%dx%d' $n $c $r)" -frames:v 1 $o

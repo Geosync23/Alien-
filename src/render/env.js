@@ -1,20 +1,21 @@
 // Shared render environment: uniforms every world material uses, dynamic lights, scorch map, quality.
 import * as THREE from 'three';
 import { HALF, WORLD } from '../shared/const.js';
+import { noiseTexture } from './noise.js';
 export const QUALITY = {
   low:   { name: 'low',   units: .4, dpr: 1.0,  shadow: 1024, lights: 4, particles: 12000, debris: 1500, props: .45, bloom: true, msaa: 0 },
   med:   { name: 'med',   units: .65, dpr: 1.35, shadow: 2048, lights: 6, particles: 24000, debris: 3000, props: .75, bloom: true, msaa: 0 },
   high:  { name: 'high',  units: 1.,  dpr: 1.6,  shadow: 2048, lights: 8, particles: 48000, debris: 6000, props: 1, bloom: true, msaa: 4 },
   ultra: { name: 'ultra', units: 1.5, dpr: 2.0,  shadow: 4096, lights: 8, particles: 90000, debris: 12000, props: 1, bloom: true, msaa: 4 },
 };
-export const NLIGHT = 8, NSHIP = 3;
+export const NLIGHT = 8, NSHIP = 3, NSHOCK = 4, NDET = 20;
 export function createEnv(quality) {
   const white = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); white.needsUpdate = true;
   const u = {
     uTime: { value: 0 }, uAlpha: { value: 0 }, uTickDt: { value: .05 },   // uAlpha 0..1 between prev & curr snapshot
-    uSunDir: { value: new THREE.Vector3(-.55, .42, .5).normalize() }, uSunColor: { value: new THREE.Color(2.7, 1.75, 1.0) },
-    uSkyColor: { value: new THREE.Color(.24, .32, .5) }, uGroundColor: { value: new THREE.Color(.15, .12, .11) },
-    uFogColor: { value: new THREE.Color(.36, .3, .33) }, uFogSun: { value: new THREE.Color(1.15, .6, .3) }, uFogDensity: { value: .00011 },
+    uSunDir: { value: new THREE.Vector3(-.6, .47, .46).normalize() }, uSunColor: { value: new THREE.Color(3.7, 2.3, 1.3) },
+    uSkyColor: { value: new THREE.Color(.27, .38, .6) }, uGroundColor: { value: new THREE.Color(.19, .16, .14) },
+    uFogColor: { value: new THREE.Color(.31, .34, .42) }, uFogSun: { value: new THREE.Color(1.2, .66, .34) }, uFogDensity: { value: .00008 },
     uNight: { value: .35 },                                                // 0 day .. 1 night; window/lamps emissive strength
     uCam: { value: new THREE.Vector3() },
     uShadowTex: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowTexel: { value: 1 / 2048 }, uShadowBias: { value: .0008 },
@@ -22,13 +23,28 @@ export function createEnv(quality) {
     uShip: { value: Array.from({ length: NSHIP }, () => new THREE.Vector4(0, 0, 0, 0)) }, // x, yUnderside, z, radius(0=none): giant soft shadow
     uShipGlow: { value: Array.from({ length: NSHIP }, () => new THREE.Vector4(0, 0, 0, 0)) }, // rgb glow light from underside, w unused
     uScorch: { value: white },   // RGBA world map (x,z in [-HALF,HALF] -> uv): R char/soot, G ember heat (decays), B dust/ash
+    // --- set by render/* (additive; all neutral until their owner exists)
+    uDetTex: { value: null }, uDetOn: { value: 0 }, uDetLo: { value: Array.from({ length: NDET }, () => new THREE.Vector4(1, 1, 1, .5)) }, uDetHi: { value: Array.from({ length: NDET }, () => new THREE.Vector4(1, 1, 1, 1)) }, // TextureLibrary
+    uFieldTex: { value: white }, uFieldOn: { value: 0 },                   // CityField: city height raster (sky occlusion, skyline reflections)
+    uShadowTex2: { value: null }, uShadowMat2: { value: new THREE.Matrix4() }, uShadowInfo: { value: new THREE.Vector4(.1, 1, .0004, .0004) }, uShadowOn2: { value: 0 }, // far cascade; info = world texel near, far, bias near, far
+    uNoiseTex: { value: noiseTexture() }, uCloudTex: { value: white }, uCloud: { value: new THREE.Vector4(0, 0, 1 / 5200, 0) },  // cloud map offset.xy, scale 1/m, shadow strength
+    uCloudCover: { value: .5 }, uSmoke: { value: new THREE.Vector4(.3, .26, .23, 0) },  // smoke haze rgb, density per metre at ground
+    uLightN: { value: 0 }, uLightMap: { value: white }, uLightMapXf: { value: new THREE.Vector4(0, 0, 1, 0) }, // centre xz, 1/width, on
+    uFx: { value: new THREE.Vector4(1, 1, 0, 0) },                         // x glossy skyline/cloud reflections, y soft shadow filter: governor switches
     uWave: { value: new THREE.Vector4(0, 0, -1, 0) }, // blast front: x, z, radius(-1 none), intensity
   };
   const env = { u, quality, white, _l: [],
     // transient light: used by explosions, beams, etc. life<=0 = this frame only
-    addLight(x, y, z, radius, r, g, b, life = .25) { if (this._l.length > 220) { let m = 0; for (let i = 1; i < this._l.length; i++) if (this._l[i].p < this._l[m].p) m = i; this._l.splice(m, 1); } this._l.push({ x, y, z, radius, r, g, b, life, t: 0, p: 0 }); },
+    addLight(x, y, z, radius, r, g, b, life = .25) { if (this._l.length > 420) { let m = 0; for (let i = 1; i < this._l.length; i++) if (this._l[i].p < this._l[m].p) m = i; this._l.splice(m, 1); } this._l.push({ x, y, z, radius, r, g, b, life, t: 0, p: 0 }); },
     updateLights(dt, cam, tx, ty, tz) { const L = this._l; let w = 0; for (const l of L) { const k = l.life > 0 ? Math.max(0, 1 - l.t / l.life) : (l.t > 0 ? 0 : 1); l.t += dt || 1e-4; if (k <= 0) continue; l.k = k * k; const d = Math.hypot(l.x - tx, l.y - ty, l.z - tz); l.p = (l.r + l.g + l.b) * l.k * l.radius / (d + 60); L[w++] = l; } L.length = w; L.sort((a, b) => b.p - a.p);
-      for (let i = 0; i < NLIGHT; i++) { const l = i < quality.lights && L[i]; if (l) { u.uLightPos.value[i].set(l.x, l.y, l.z, l.radius); u.uLightCol.value[i].set(l.r * l.k, l.g * l.k, l.b * l.k); } else { u.uLightPos.value[i].set(0, -1e4, 0, 1); u.uLightCol.value[i].set(0, 0, 0); } } },
+      const N = Math.min(quality.lights, this.lightMax ?? 99); this.nReal = Math.min(N, L.length); u.uLightN.value = this.nReal; for (let i = 0; i < NLIGHT; i++) { const l = i < N && L[i]; if (l) { u.uLightPos.value[i].set(l.x, l.y, l.z, l.radius); u.uLightCol.value[i].set(l.r * l.k, l.g * l.k, l.b * l.k); } else { u.uLightPos.value[i].set(0, -1e4, 0, 1); u.uLightCol.value[i].set(0, 0, 0); } } },
+    // screen-space refraction shock: an expanding pressure shell at a world position. radius = final radius m, strength 0..2, life s. kind 1 = ground blast ring (uses blastRadius timing)
+    shocks: [], addShock(x, y, z, radius, strength = 1, life = .6, kind = 0) { if (this.shocks.length > 40) this.shocks.shift(); this.shocks.push({ x, y, z, radius, strength, life, kind, t: 0 }); },
+    smokeTarget: 0, smoke: 0, // 0..1 smoke-filled city; the CityField drives it from destruction unless env.smokeAuto === false
+    exposure: 1, // eye adaptation, driven by engine.js
+    // once per frame: derived uniforms (clouds, smoke). Works with any preset main.js writes into u.
+    tick() { const t = u.uTime.value, dt = Math.min(1, Math.max(0, t - (this._t ?? t))); this._t = t; const k = 1 - Math.exp(-dt * .5); this.smoke += (this.smokeTarget - this.smoke) * k; const sk = u.uSkyColor.value, sun = u.uSunColor.value, fc = u.uFogColor.value, day = Math.min(1, (sun.r + sun.g + sun.b) / 4), over = Math.min(1, Math.max(0, (sk.r - .32) / .14)); // a bright grey sky means overcast
+      u.uCloudCover.value = .44 + .4 * over; u.uCloud.value.set((t * 7 / 5200) % 1, (t * 3.1 / 5200) % 1, 1 / 5200, (over > .5 ? .22 : .55) * Math.min(1, day * 1.4)); const l = (fc.r + fc.g + fc.b) / 3; u.uSmoke.value.set((l * 1.06 + fc.r) * .42, (l * .93 + fc.g) * .42, (l * .84 + fc.b) * .42, .00125 * this.smoke); },
     // scorch stamps: queued here, rendered by Scorch in the frame loop. r = radius m; char/heat/dust 0..1
     stamps: [], stamp(x, z, r, char, heat = 0, dust = 0) { if (this.stamps.length < 4000) this.stamps.push(x, z, r, char, heat, dust); },
   };

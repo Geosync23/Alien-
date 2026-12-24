@@ -112,7 +112,7 @@ export class RubbleField {
 }
 // rubble bookkeeping for one dead cell. aliveGround = the column's ground cell still stands -> spill outside at the foot of the wall instead.
 export function depositCell(F, B, b, ix, iz, aliveGround, k = 1) {
-  const nx = B.nx[b], nz = B.nz[b], c = Math.cos(B.rot[b]), s = Math.sin(B.rot[b]); let lx = (ix + .5 - nx / 2) * CW, lz = (iz + .5 - nz / 2) * CW, a = .62 * k;
+  const nx = B.nx[b], nz = B.nz[b], c = Math.cos(B.rot[b]), s = Math.sin(B.rot[b]); let lx = (ix + .5 - nx / 2) * CW, lz = (iz + .5 - nz / 2) * CW, a = .62 * k; if (!aliveGround) { const j = 1 + .42 * ((ix * 7 + iz * 13 + b) % 5) / 4; lx *= j; lz *= j; }
   if (aliveGround) { const dx = Math.min(ix, nx - 1 - ix), dz = Math.min(iz, nz - 1 - iz); if (Math.min(dx, dz) > 1) return; if (dx <= dz) lx = (ix * 2 < nx ? -1 : 1) * (nx * CW / 2 + 3); else lz = (iz * 2 < nz ? -1 : 1) * (nz * CW / 2 + 3); a = .4 * k; F.add(B.x[b] + lx * c + lz * s, B.z[b] - lx * s + lz * c, a, 2.4); return; }
   F.add(B.x[b] + lx * c + lz * s, B.z[b] - lx * s + lz * c, a, 7.5);
 }
