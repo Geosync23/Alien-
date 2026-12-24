@@ -1,0 +1,4 @@
+// Motherships must always pick built-up targets: 40 picks per map
+import { unpack } from '../src/shared/pack.js'; import { World } from '../src/sim/world.js'; import { MAP } from '../src/shared/const.js'; import zlib from 'zlib'; import fs from 'fs';
+const f = `assets/city-${MAP}-7.bin`, city = fs.existsSync(f) ? unpack(new Uint8Array(zlib.gunzipSync(fs.readFileSync(f)))) : undefined; const w = new World({ seed: 7, units: .12, city }), B = w.city.buildings, near = p => { let n = 0; for (let b = 0; b < B.count; b++) if (Math.hypot(B.x[b] - p.x, B.z[b] - p.z) < 500) n++; return n; };
+const first = w.shipCtl.pick(0); w.shipCtl.spawn(first.x, first.z); let min = 1e9, sum = 0; for (let i = 0; i < 40; i++) { const n = near(w.shipCtl.pick(1)); min = Math.min(min, n); sum += n; } console.log(MAP, 'first', first.x | 0, first.z | 0, 'buildings', near(first), '| later picks min', min, 'mean', sum / 40 | 0, min > 40 && near(first) > 100 ? 'PASS' : 'FAIL');
