@@ -18,6 +18,7 @@ Words used here: a **kind** is a unit type (`K` in `src/shared/const.js`). A **s
 | `ground.js` | Companies, front lines, soldiers, vehicles, gunnery, road convoys | `Ground`, `GT` |
 | `theatre.js` | Battles, landing zones, bases and FOBs, deployments, setup placement, `ops()` | `Theatre` |
 | `lift.js` | Transport helicopters, paradrops, drop pods | `Lift`, `HELI_LOAD`, `CARGO_LOAD`, `POD_LOAD` |
+| `scramble.js` | Jets taking off: hangar, taxi, runway roll, carrier lift and catapult | `Scramble`, `TAXI`, `DASH` |
 | `civ.js` | Pedestrians and traffic | `Civ` |
 | `heavies.js` | How combat sees the set-piece units | `Heavies` |
 | `ships.js` | Mothership state machine, city beam, crash, orbital laser | `Ships` |
@@ -89,6 +90,7 @@ Every unit lives in a structure of arrays indexed by slot. Each kind owns the co
 | `ph` | Random phase for soldiers, desired turret yaw for vehicles, manoeuvre direction for evading fighters |
 | `fire` | Seconds of muzzle flash left; becomes `FL.FIRING` |
 | `hurtT` | Set to 3 when damaged and counted down by pedestrians. Only civilians use it (panic) |
+| `stun`, `run`, `rx`, `rz` | Soldiers only: seconds knocked down, seconds sprinting away from an impact, and the direction of that sprint in m/s |
 | `tgt`, `tgen` | Target slot and its generation. Helicopters and gunships store a ground **group** number instead. Values below -1 encode special targets (missiles: section 2.7; helicopters: `-10 - set-piece slot`) |
 | `grp`, `gi` | Group or squad, and the member number inside it |
 | `dep` | Deployment slot, for carrier craft only (units inherit it through their group) |
@@ -99,13 +101,14 @@ Every unit lives in a structure of arrays indexed by slot. Each kind owns the co
 
 | Kind | `mode` | `sub` |
 |---|---|---|
-| Fighter, jet | `MODE`: 0 formation, 1 pursue, 2 evade, 3 extend, 4 launch | Evasion type 0–5; when dying, 1 = bursts in mid-air |
+| Fighter, jet | `MODE`: 0 formation, 1 pursue, 2 evade, 3 extend, 4 launch, 5 `TAXI` (on the ground, moved by `Scramble`), 6 `DASH` (taken off, racing to the battle alone) | Evasion type 0–5; when dying, 1 = bursts in mid-air |
+| Helicopter; gunship and dropship | Helicopter 1 = lifting off its pad. Gunship and dropship 9 = falling from orbit | – |
 | Missile | 0–2 guided, 3 cruise, 4 lost lock | 1 = alien |
 | Dropship | 0 fly in, 1 descend, 2 unload, 3 climb home | Sorties left |
 | Transport | 0 fly in, 1 let down, 2 unload, 3 leave | 1 lands, 0 fast ropes |
 | Cargo plane | – | Load at start (sets the length of the drop) |
 | Drop pod | 0 falling, 1 landed, 2 opening, 3 emptied | – |
-| Soldier | 0 normal, 1 under a canopy, 2 on a rope | 3 = path to its place is blocked; when dying, 1 = thrown through the air |
+| Soldier | 0 normal, 1 under a canopy, 2 on a rope | 3 = path to its place is blocked; when dying, 1 = thrown through the air, 2 = bounced once |
 | Walker | 3 = falling from orbit, otherwise 0 | When dying, 1 = thrown |
 | Pedestrian | 1 = panicking | 1 = crossing a junction |
 | Car | 1 = panicking, 2 = abandoned | – |
@@ -123,7 +126,10 @@ Bookkeeping per kind: `counts` (alive), `lost` (total killed), `nfree` (free slo
 - `hurt(i, dmg, vx, vy, vz)` lowers health. `kill` sets the dying state, counts the loss, emits `UNIT_DEATH` and calls the module's `onKill`, which decides how the unit falls.
 - `later(seconds, type, target, x, y, z, dmg, r, a, b, c)` schedules an effect so that damage lands when the visible shot arrives. Types: 0 direct hit on a unit (ignored if its generation changed), 1 explosion (`r` radius, `a` building damage, `b` explosion kind, `c` visual radius), 2 spark (`r` size, `b` material), 3 mothership hit, 4 set-piece hit. The pool has 16,384 entries. The longest delay is 6.3 s, and longer ones are shortened to that.
 - `boom` is an explosion with visuals, unit damage, optional building damage and heat. `blast` is unit damage only. `chip` is building damage only, limited to a budget of about 26 calls per second with bursts of 10.
-- `blast` damage falls linearly to 25% at the rim. It uses the ground hash up to 160 m. **Aircraft are only affected when the radius is 40 m or more.** Above 160 m it checks every unit.
+- `blast` damage falls linearly to 25% at the rim. It uses the ground hash up to 160 m. **Aircraft are only affected when the radius is 40 m or more.** Above 160 m it checks every unit. Every `blast` also reports to `theatre.hitBase`.
+- **Infantry in a blast** (`_inf`) has its own rules. The lethal reach is larger than `r` (`reach()`: about 1.45 r + 1.2 for small shells, 1.4 r up to 14 m, 1.22 r up to 40 m). Damage falls to 15% at that reach. The dead are thrown away from the centre, survivors are knocked down for 0.9–3 s (`stun`: they neither move nor shoot), and men up to 5–26 m beyond the reach drop or sprint away (`run`).
+- **Thrown bodies** carry `FL.FLUNG | FL.DYING`: ballistic flight at 16 m/s² gravity, `aimPitch` is the tumble angle, walls stop them, they bounce once and become ordinary corpses. The spin is chosen so that the angle on landing is a whole number of turns plus the angle at which the renderer lays that slot's corpse (`lieOf` in `ground.js` repeats the renderer's rule; change both together).
+- **Vehicles** that survive a heavy hit are shoved, twisted a little and hop. Wrecks are thrown up to about 3 m high and turn while flying. They have no pitch or roll in the snapshot, so they cannot be shown upside down.
 - `wave(x, z, maxR, dur, strength)` starts the city-killer front. As the ring passes, each unit dies with probability `strength × (1.25 − 0.75 × distance/maxR)`, reduced for walkers and aircraft. High aircraft are spared.
 
 ### 2.7 Air war
@@ -139,7 +145,13 @@ Bookkeeping per kind: `counts` (alive), `lost` (total killed), `nfree` (free slo
 
 `fighters()` integrates flight every tick with limits on turn rate and acceleration. Roll is never wrapped, because the renderer interpolates it.
 
-**Launches.** Alien fighters pour out of mothership bays one after another once the bay is at least 35% open. Without a ship they arrive from high up around the battle. Jets form up in V-shaped wings at `min(HALF, 2350) + 500` m from a point of interest.
+**Launches.** Alien fighters pour out of mothership bays one after another once the bay is at least 35% open. Without a ship they dive from 4300 m, from all sides, as ingress formations.
+
+**A wave of jets** (`cmdJets`) has three parts, each with its own deployment record:
+- `carrier`: up to 10 (8% of the wave) ride a deck lift and leave the two catapults, one every 0.95 s, when the carrier is alive.
+- `scramble`: up to 24 (12%) leave the hangars of the nearest airfield that is not lost, taxi out in pairs and roll with afterburner, a pair about every 0.5 s. In the air both groups fly as `DASH` until 1000 m from the goal, then join a squad.
+- `ingress`: the rest starts in V formations 6000 m from the fight (4600 m on classic), on the bearing that lies furthest outside the map, at 640 m/s. The guide brakes at 84 m/s² to 215 m/s and the formation breaks up 900 m from the goal (mission `INGRESS`; members sit exactly on their slots, see `ride`).
+With `x, z` the wave goes to that point, otherwise to a focus of the war.
 
 **Damage and crashes.** Below 34 health an aircraft burns and slowly dies. A shot-down craft spirals (`fall`) until a ray hits a building or the ground, then `crash` calls `destruct.explode`. About 30% of small craft burst in mid-air instead.
 
@@ -179,8 +191,8 @@ In ENGAGE every 2.5–5 s the group compares own and enemy influence and sets `a
 | Method | How it works | First arrival after the order |
 |---|---|---|
 | `fob` | Squads leave the doors of a forward base within 560 m of the target | 1.5 s |
-| `paradrop` | Cargo planes start about 1080 m out and fly one straight pass, 96 soldiers each | 8 s |
-| `airlift` | Transports start at base pads within 1250 m, otherwise about 940 m out over the lowest skyline, 48 soldiers each | 11–19 s |
+| `paradrop` | Cargo planes start 3500 m out at up to 518 m/s, slow to 118 m/s, sink to drop height and fly one straight pass, 96 soldiers each | 11 s |
+| `airlift` | Transports lift off from base pads within 3800 m, otherwise start 2700 m out over the lowest skyline; up to 318 m/s far away, 88 m/s near, 48 soldiers each | 19–21 s |
 | `convoy` | Vehicles start on the road at the base gate, or 860–920 m along the route, using up to 3 approach roads. Trucks unload 24 soldiers each | 29–48 s |
 | `pods` | Alien pods fall for about 3.4 s and open about 2 s later, 22 troops each | not timed separately |
 | `dropship` | From a mothership, 60 to 108 troops per troop sortie | not timed separately |
@@ -193,7 +205,9 @@ The arrival times are the first sign of landing in `test/c_ops.mjs` across sever
 
 **Forward bases (FOBs).** `cmdFob` asks `destruct.convertible(x, z, 60)` for a suitable building, puts a guard at the doors and adds a base of kind `fob`. It fires from its windows, heals nearby human ground units and is a preferred alien target. Health follows how much of the building still stands: it falls to 0 when 40% of the starting share is left. At most 6 may exist.
 
-**Setup phase.** While `theatre.setup` is true, `place` creates whole battalions at once, already in line. `clearPlace` removes the ones that were placed.
+**Setup phase.** While `theatre.setup` is true, `place` creates whole battalions at once, already in line. Artillery is placed as two deployed batteries at the point itself. `clearPlace` removes battalions, artillery and forward bases (with their guards) made during setup.
+
+**Bases under fire.** `bases[].hp` of army bases and airfields falls with every explosion inside the base (at most 5% per second; about 9000 damage units for an army base, 13000 for an airfield, scaled by q), with shock waves (a city beam nearby destroys it), and by 0.8–2.8% per second while aliens hold the ground. At 0 the base is `lost` for good: `nearBase` skips it, nothing takes off or departs there. With every base lost, convoys come from the nearest highway entry (`edge()`). Setting `hp = 0` from outside has the same effect. Alien fighters do not aim at bases on purpose.
 
 ### 2.9 Navigation
 - `b4` is a 4 m raster with 2 bits per cell: 0 open, 1 building, 2 water or outside, 3 landmark (never opens). `blocked()` reports 3 as 1.
@@ -250,7 +264,7 @@ Send `{ cmd, n?, x?, z?, ... }`. `n` is a count and `x, z` a point in metres; a 
 | `gunships` | `n` | Default 20%, at least 4. Ignores a point |
 | `alienGround` | `n`, `x, z` | Dropships (default 40%, at least 2) plus pods (6%, at least 3) and falling walkers (2.5%, at least 1). `n` counts dropships only |
 | `pods` | `n`, `x, z` | Pods, default 11%, at least 6 |
-| `jets` | `n` | Default 32%. Ignores a point |
+| `jets` | `n`, `x, z` | Default 32%. With a point the wave goes there |
 | `helis` | `n`, `x, z` | Default 22%, at least 4 |
 | `troops` | `n`, `x, z` | Default 30%. **Without a point it is ignored while more than 35% of the cap is already on its way** |
 | `armor` | `n`, `x, z` | Tanks (default 16%, at least 5) and APCs (18%, at least 4). With `n`, APCs are half of `n`, at least 4 |
@@ -259,7 +273,7 @@ Send `{ cmd, n?, x?, z?, ... }`. `n` is a count and `x, z` a point in metres; a 
 | `fob` | `x, z` required | Convert a building within 60 m. Fails silently if there is none or six already exist |
 | `setup` | `on` | Start or end the planning phase |
 | `place` | `what, x, z, yaw?` | Only during setup. `what` is `infantry`, `armor`, `aa`, `mech` or `artillery`. `yaw` defaults to facing the map centre |
-| `clearPlace` | – | Only during setup. Removes placed battalions but **not** artillery |
+| `clearPlace` | – | Only during setup. Removes placed battalions, artillery and forward bases |
 | `mothership` | `x, z` | Next free ship, optionally to a point |
 | `laser` | `x, z` | City beam from the best or nearest ship. Calls a ship if none can fire |
 | `orbital` | `x, z` | Orbital laser |
@@ -294,7 +308,7 @@ Combat emits SHOT, MUZZLE, EXPLOSION, SPARK, UNIT_DEATH, FIRE, SPLASH, DUST, CRA
   deploys: [{ id, team 0|1, what, method, x, z, tx, tz, n, state, eta s }],           // up to 24, newest first
   bases:   [{ id, kind 'army'|'airfield'|'fob', name, x, z, r, b, hp 0..1 }] }         // b = building index of a FOB, otherwise -1
 ```
-`what` is `troops`, `armor`, `aa`, `helis`, or a `place` type. `method` is `convoy`, `airlift`, `paradrop`, `pods`, `dropship`, `fob` or `placed`. `state` is `inbound`, `landing`, `moving`, `fighting` or `done`. `x, z` is where the deployment is now and `tx, tz` where it is going. Ids are never reused. A deployment disappears about 15 s after it is done, or after 300 s once it is on the ground. In the worker, `ops` is sent only on ticks where it was rebuilt, and `host.js` repeats the last one in between.
+`what` is `troops`, `armor`, `aa`, `helis`, `jets`, or a `place` type. `method` is `convoy`, `airlift`, `paradrop`, `pods`, `dropship`, `fob`, `placed`, and for jets `scramble`, `carrier` or `ingress`. `state` is `inbound`, `landing`, `moving`, `fighting` or `done`; `landing` means "taking off" for jets. `x, z` is where the deployment is now and `tx, tz` where it is going. Ids are never reused. A deployment disappears about 15 s after it is done, or after 300 s once it is on the ground. In the worker, `ops` is sent only on ticks where it was rebuilt, and `host.js` repeats the last one in between.
 
 ### 3.6 Statistics
 `world.stats`: `humans, aliens, air, ground, civ` (alive), `humanLost, alienLost` (soldiers and craft; transports, cargo planes and trucks count for humans, pods do not count), `razed, cellsDead, deadFrac` (buildings), and `ms, msCombat, msDestruct`. `msCombat` includes the set-piece units.
@@ -310,7 +324,10 @@ Combat emits SHOT, MUZZLE, EXPLOSION, SPARK, UNIT_DEATH, FIRE, SPLASH, DUST, CRA
 | `front()` | `{x, z, s}` of a random contact point, or null |
 | `fieldDensity(team, x, z)` | Strength at a point (1 = one human soldier) |
 | `launching` | Alien fighters still queued in the bays |
-| `counts`, `lost`, `prof` | Arrays per kind, and milliseconds per stage |
+| `counts`, `lost` = `killed`, `prof` | Arrays per kind (`killed` is the same Int32Array as `lost`: deaths since the start, never reset, soldiers aboard lost craft included), and milliseconds per stage |
+| `theatre.outcomes` | Queue of finished battles `{id, name, winner, x, z}`; `winner` 0 humans, 1 aliens, -1 undecided. Only battles where both sides fought. The reader empties it; it holds at most 32 |
+| `theatre.bases[]` | `hp` 0..1 and `lost`, see "Bases under fire" |
+| `theatre.nearBase(x, z, kind?)` | Nearest usable base, or the highway entry when none is left |
 
 ### 3.8 What the simulation needs from `Destruct`
 `topAt(x, z)` (highest roof or ground), `walkHeight(x, z)`, `blocked(x, z)`, `at(x, z)` (building index or -1), `raycast(...)` (result in `destruct.hit`, overwritten by the next call), `explode(x, y, z, r, dmg, dx, dy, dz, cause)`, `beam`, `startWave`, `convertible`, the lists `navDirty` and `crush`, and the arrays `alive`, `hp` and `off`.
@@ -347,18 +364,18 @@ Pedestrians have 10 and cars 45. Tables at the top of `ground.js`, indexed by gr
 |---|---|---|---|---|
 | Human rifle | `rifle` | 24 | 0.15 near, falling with distance | every 0.8–1.7 s, 82 m |
 | Alien rifle | `rifle` | 26 | 0.115 near; halved against dug-in groups | same, 88 m |
-| Launcher (every 9th soldier) | `rifle` | 58 / 150 vehicle / 260 walker, 3–4 m | explosion | every 8–15 s |
+| Launcher (every 9th soldier) | `rifle` | 95 / 150 vehicle / 260 walker, 3–4 m | explosion | every 8–15 s |
 | Vehicle machine gun | `gunner` | 32 soft, 9 hard | 0.34 × (1.2 − d/140) | every 0.35–0.9 s, 125 m |
-| Tank gun | `gunner` | 140, 5 m | 38% aimed to miss | every 3.6–6 s |
-| Hover plasma | `gunner` | 62, 3.6 m | 38% aimed to miss | every 1.6–2.8 s |
-| Walker ray | `gunner` | 95, 5.5 m | 38% aimed to miss | every 2.2–3.8 s |
+| Tank gun | `gunner` | 175, 6 m | 38% aimed to miss | every 3.6–6 s |
+| Hover plasma | `gunner` | 85, 4.2 m | 38% aimed to miss | every 1.6–2.8 s |
+| Walker ray | `gunner` | 170, 7.5 m | 38% aimed to miss | every 2.2–3.8 s |
 | Anti-air gun | `flak` | 48 | 0.13 | every 0.2–0.4 s, about 620 m |
 | Jet cannon | `gun` | 38 | 0.27 × (1 − d/700) | every 0.16–0.32 s, 400 m |
 | Fighter bolts | `gun` | 34 | 0.20 × (1 − d/700) | every 0.22–0.4 s, 400 m |
-| Homing missile | `missiles` | 100 air; 130 in 6 m ground | guided | 4 per jet, 200–800 m |
-| Cruise missile | `missiles` | 420 in 15 m, building 330 in 12 m | always near the point | command |
+| Homing missile | `missiles` | 100 air; 170 in 7 m ground | guided | 4 per jet, 200–800 m |
+| Cruise missile | `missiles` | 460 in 17 m, building 330 in 12 m | always near the point | command |
 | Helicopter gun | `helis` | 34 | 0.4 | every 0.25–0.6 s, 330 m |
-| Gunship ray | `gunBrain` | 75, 4.5 m | explosion | every 3–6 s, 330 m |
+| Gunship ray | `gunBrain` | 150, 6.5 m | explosion | every 3–6 s, 330 m |
 
 Jet and fighter hit chances are multiplied by 0.55 against an evading target and by 1.15 otherwise. Rifle fire is weaker against vehicles and while running.
 
@@ -383,8 +400,9 @@ Jet and fighter hit chances are multiplied by 0.55 against an evading target and
 3. Run `c_sim` in automatic mode for at least 240 s and compare the `lost H … A …` numbers over time. The design is that aliens win one to one and humans win by numbers.
 
 ### 5.2 Change arrival times
-- Transports: start distance `s = 940 + …` in `airlift`, speed `HELI_V`, the approach slope `d * .62`, and unloading at 11 soldiers per second in `transports`.
-- Paradrop: start distance 1080 m in `paradrop`, `CARGO_V`, 28 jumps per second in `cargo`, and descent speeds in `dropIn`.
+- Transports: `HELI_FAR`, `PAD_R` and the speed curve `heliV` in `lift.js`, the approach slope `d * .62`, and unloading at 11 soldiers per second in `transports`.
+- Jets: `FAR`, `VIN`, `DEC`, `REND` in `air.js`; take-off timing in `scramble.js`. Helicopters: 2900 m and the dash speed in `cmdHelis` and `helis`.
+- Paradrop: `CARGO_FAR` and `cargoV` in `lift.js`, 28 jumps per second in `cargo`, and descent speeds in `dropIn`.
 - Convoys: 860 m in `tickSpawn`, `GSPD` for trucks, and the 1.7 road factor in `tickGroup`. Moving the start closer makes vehicles appear in view.
 - Pods: `T = 3.4` in `tickPods`.
 - Update the `eta` passed to `newDep`, because the page shows it. Measure with `c_ops`.
@@ -450,9 +468,6 @@ This does not exist yet. The structure allows it, and the following is a suggest
 - **The renderer packs the slot into 16 bits**, hence the 65,536 limit.
 - **Battle slot numbers are reused, ids are not.** Groups store both `bt` and `bid` for that reason.
 
-**Bugs found while writing this document (not fixed)**
-- `Lift.trooper` and `Lift.jumper` set `ammo` to 0 when no group or slot is free, without returning the remaining soldiers to `pend` and `board`. Forcing group creation to fail left 567 soldiers reserved for good. This needs the 1400-group store or the soldier slots to be exhausted; an automatic battle of 240 s at q = 0.65 on classic peaked at 386 groups.
-- `clearPlace` leaves artillery placed with `place` where it is. The planning screen avoids this by sending artillery only when the battle begins.
 
 ## 7. Performance
 **Budgets** agreed for the project: combat tick p95 of 16 ms or less at full caps, worker memory 260 MB or less on metro and 300 MB or less on mega, and no new objects per tick in hot paths.
@@ -479,6 +494,8 @@ All tests run in Node from the project folder. Prefix with `SKY_MAP=classic`, `m
 | Command | Checks | Good result |
 |---|---|---|
 | `node test/c_sim.mjs 240 .65 auto` | Long battle: validity, counts, timings, events | Last line `{ bad: 0, below: 0, jump: 0, rollJ: 0 }`, `dropped 0`, losses rising on both sides |
+| `node test/c_arrive.mjs` | Arrival of jets, helicopters, transports, bombers, and aliens without a ship | `PASS`; first jets near the fight in under 9 s, 80% within about 12 s |
+| `node test/c_round.mjs 150` | Base health, outcomes, clearing the plan, soldiers aboard, blast casualties, thrown bodies | `PASS`; use at least 100 s so that the infantry has met |
 | `node test/c_ops.mjs 1` | Every ground order as a player would give it | Setup troops appear and `clearPlace` returns them to 0; arrival times near section 2.8 |
 | `node test/c_cpu.mjs 1300 1 3` | Tick cost at full caps | `deterministic true`, p95 within budget |
 | `node test/c_heavy.mjs` | Both sides attack set-piece units | Damage grows for several slots |
@@ -498,11 +515,12 @@ Expected oddities: `c_sim` prints high maximum times on a busy machine because i
 
 ## 9. Known gaps
 - Convoys take 30–48 s to reach a fight, longer than the 20 s the other methods aim for, and can be mauled on the way.
-- If no base is within reach, convoys and transports start in the city about 900 m away. A zoomed-out camera can see them appear.
+- Convoys start on the road about 900 m from the fight. A zoomed-out camera can see them appear.
 - `fob` gives no reason when it fails. The page watches whether a base appears.
-- `fighters`, `gunships` and `jets` ignore a target point.
+- `fighters` and `gunships` ignore a target point.
 - One-sided battles can stand idle: in a mega test several hundred aliens held a battle with no humans there for about a minute, because human reinforcements were sent elsewhere.
 - Soldiers use only the ground floor. They do not enter buildings, take cover individually or climb.
 - Vehicles do not reverse out of dead ends well. A stuck timer lets them push on.
-- The three bugs listed in section 6.
+- Helicopters, transports and jets on the carrier lift appear at rest on their pads or lift; a camera already looking at the pad sees that.
 - Performance on real phones is unmeasured.
+- With q = 1 the tick was 22 ms p95 on a busy shared machine, the same as before the heavier blasts; at q = 0.65 it was 12 ms.

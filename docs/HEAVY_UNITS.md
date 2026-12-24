@@ -57,21 +57,21 @@ States (`CS`): DROP, LAND, WALK, STAGGER, KNEEL, TOPPLE, WRECK.
 
 ### Bombers
 
-`cmdBombers` picks a target (a Colossus, dense aliens, a mothership's ground point, or an objective), then the approach direction with the lowest skyline. Five aircraft fly in echelon at 122 m/s. Altitude is 75 m above the highest building on the run, limited to 290 to 520 m. Each drops 30 bombs, one every second tick, timed so that the stick is centred on the target. The group follows a moving Colossus until the first release. A bomber that is shot down spins in (`BS.DYING`) and its slot empties on impact; `BS.WRECK` is defined but never used.
+`cmdBombers` picks a target (a Colossus, dense aliens, a mothership's ground point, or an objective), then the approach direction with the lowest skyline. They start 900 m beyond the map edge (at least 3300 m from the target), race in at up to 482 m/s, are down to 122 m/s (`VB`) over the target and accelerate away afterwards. Five aircraft fly in echelon. Altitude is 75 m above the highest building on the run, limited to 290 to 520 m. Each drops 30 bombs, one every second tick, timed so that the stick is centred on the target. The group follows a moving Colossus until the first release. A bomber that is shot down spins in (`BS.DYING`) and its slot empties on impact; `BS.WRECK` is defined but never used.
 
 ### Fleet
 
-One carrier, two cruisers, three destroyers. Each follows a quadratic Bezier (`m.P`, evaluated by `bez`) from the open sea to its station, which takes 63 to 73 s *(measured)*. They fire while under way. Calling `fleet` again replaces sunk ships and makes the others fire at once.
+One carrier, two cruisers, three destroyers. Each follows a quadratic Bezier (`m.P`, evaluated by `bez`) from the open sea to its station, which takes 63 to 73 s *(measured)*. `lane()` swings and shortens the whole group's approach together until every hull has at least 9 m of water from bow to stern; the result is cached. They fire while under way. Calling `fleet` again replaces sunk ships and makes the others fire at once.
 
-- `navalTarget` chooses Colossi for most ships and motherships within 3600 m for every third slot; failing both, dense aliens.
+- `navalTarget` chooses Colossi for most ships and motherships within `SEA_R` (1.25 × `HALF`, at least 3600 m) for every third slot; failing both, dense aliens.
 - Deck guns fire bursts of five. Missiles are launched in ripples of ten (cruiser) or six (destroyer) every 12 to 18 s.
 - Close-in guns shoot at alien fighters within 620 m and damage them through `combat.units.hurt`.
 - Ships burn as health falls. Sinking takes 48 s: list, trim, then slide under.
-- The carrier's catapult launches are a renderer-only loop. They are decoration, not simulated aircraft.
+- Real jets leave the catapults when a wave is ordered (`src/sim/scramble.js`). The renderer still runs its own decorative launch loop, so both can be on a catapult at the same time.
 
 ### Artillery
 
-Four batteries of four: two of rocket launchers, two of howitzers. Each command deploys one free battery of each type. `battery()` scores the city's `spots` (parks, plazas, docks with radius 38 m or more that are not reserved), `route()` finds about 420 m of road leading to it, and the vehicles drive in, deploy and fire. After 70 s of driving they are placed at their position, so a blocked route cannot stall them. Rocket launchers fire 12 rounds at 0.3 s intervals and reload in 13 to 16 s; howitzers fire every 4.2 to 5.4 s.
+Four batteries of four: two of rocket launchers, two of howitzers. Each command deploys one free battery of each type. `battery()` scores the city's `spots` (parks, plazas, docks with radius 38 m or more that are not reserved), `route()` finds about 420 m of road leading to it, and the vehicles drive in, deploy and fire. After 70 s of driving they are placed at their position, so a blocked route cannot stall them. `cmdArtillery({x, z, placed: true})`, used while planning, puts both batteries deployed at the point itself; `clearPlaced()` takes them back. Rocket launchers fire 12 rounds at 0.3 s intervals and reload in 13 to 16 s; howitzers fire every 4.2 to 5.4 s.
 
 ### Ordnance
 
@@ -172,7 +172,7 @@ Extension offsets are in `EX`: four feet as `x, y, z, lift`, the ray's hit point
 | Ray damage | `weapons` | 300 to buildings, 520 to units per tick, 2100/s to heavies | |
 | Ray pause, sweep | `R.cd`, `R.T` | 4.5-8 s, 3.4-5 s | |
 | Bombs | `cmdBombers`, `tickBomber` | 30 each, radius 10.5, damage 270 | |
-| Bomber run-in | `RUNIN` | 2500 m, 3600 m on the big maps | See known gaps |
+| Bomber run-in | `OUT`, `VB`, speed curve in `tickBomber` | 900 m beyond the map edge, 122 m/s | First bomb 12–22 s after the order |
 | Fleet positions | `STN`, `FLEET` in `src/city/shape.js` | | See recipes |
 | Naval gun, missile | `shell`, `vls` | damage 310, 640 | |
 | Artillery | `tickArty` | rocket 190, shell 290 | |
@@ -186,7 +186,7 @@ Extension offsets are in `EX`: four feet as `x, y, z, lift`, the ray's hit point
 
 **Change health or damage.** Edit `HP` or `COL_SHIELD`, run `SKY_MAP=mega node test/f_sim.mjs 200 1`, and read the health percentages printed every 10 s. In that output a fresh Colossus shows about 195%, because the printout divides by an older constant (980).
 
-**Move the fleet.** `FLEET` in `src/city/shape.js` sets the zone the city keeps clear, exported as `city.fleetZone`. `STN` in `sim.js` holds each ship's station, written for a zone centred on (420, 1745) and shifted with it. The approach is built in `cmdFleet`: it starts about 560 m further along +X and 1250 m further along +Z, so for a bay that opens in another direction, change those offsets as well. Then check the bed depth along the whole route, including bow and stern, with `groundHeight`; stay below about -10.
+**Move the fleet.** `FLEET` in `src/city/shape.js` sets the zone the city keeps clear, exported as `city.fleetZone`. `STN` in `sim.js` holds each ship's station, written for a zone centred on (420, 1745) and shifted with it. The approach is built in `lane()`: it starts about 560 m further along +X and 1250 m further along +Z, so for a bay that opens in another direction, change those offsets as well. Then check the bed depth along the whole route, including bow and stern, with `groundHeight`; stay below about -10.
 
 **Change where artillery appears.** Adjust the scoring in `battery()`: size, distance to the target (best near 1500 m), distance to other batteries, and the pull towards a requested point (`* .2` per metre). To place a battery exactly, raise that weight or bypass the spot search. New site kinds must be added to the `s.kind` test.
 
@@ -240,7 +240,7 @@ Extension offsets are in `EX`: four feet as `x, y, z, lift`, the ray's hit point
 
 Budgets: at most 2 ms per sim tick on average, 40 draw calls and 250k triangles.
 
-**Sim** *(measured, `test/f_sim.mjs 200 1`, seed 7)*: `classic` 0.62 ms average, 3.5 ms p95, 37 ms worst; `mega` 0.33 ms, 0.74 ms, 16 ms. These vary by a factor of several with load on the machine. The peaks are building collapses. An `artillery` command costs 5 ms on `classic`, 19 ms on `metro` and 55 ms on `mega`, once, because `route()` and `trees()` scan the road graph and props.
+**Sim** *(measured, `test/f_sim.mjs 200 1`, seed 7)*: `classic` 0.62 ms average, 3.5 ms p95, 37 ms worst; `mega` 0.33 ms, 0.74 ms, 16 ms. These vary by a factor of several with load on the machine. The peaks are building collapses. An `artillery` command costs 3 to 9 ms on every map: `route()` uses a heap and reused arrays, and the tree grid is built at start-up. The first `fleet` command costs 5 to 9 ms.
 
 **Triangles per model** *(measured, `test/f_geo.mjs`)*
 
@@ -256,7 +256,7 @@ Budgets: at most 2 ms per sim tick on average, 40 draw calls and 250k triangles.
 
 The heaviest scene photographed during development, with four Colossi, the fleet and bombers, used 12 draws and 108k triangles, not counting shadow passes. Building all models took about 0.85 s at start-up in one headless run; the Colossus is most of it.
 
-Not yet tried: a binary heap in `route()`, a cached tree grid built at load, building LOD 0 on first use or in a worker, a lighter LOD 0 for the `med` tier, baking models to files.
+Not yet tried: building LOD 0 on first use or in a worker, a lighter LOD 0 for the `med` tier, baking models to files.
 
 ## 8. Testing
 
@@ -271,11 +271,6 @@ Headless rendering is slow; allow one to several minutes per scene and run one b
 
 ## 9. Known gaps
 
-- **Bombers can appear inside the big maps.** They start `RUNIN` metres from the target, not at the map edge. With default targets, 75% start inside the map on `mega`, 55% on `metro` and 19% on `classic` *(measured, 20 commands each)*. The start distance should be computed from the map edge.
-- **On `mega` the carrier touches the shore when it appears.** At its starting point near (984, 3609) one end of the hull is over ground about 5.6 m above sea level. The ships' centres stay in water at least 7 m deep on all routes *(measured, seeds 7 and 21)*.
-- **Default Colossus landings without a mothership stay central.** `cmdColossus` still clamps the objective to 1400 m from the centre (1100 m to the south), a leftover from the small map.
-- **Fleet range.** The fleet only engages motherships within 3600 m; on `mega` a more distant one is ignored.
-- **Command spikes.** See the artillery cost in section 7.
 - Howitzers can park among trees; the tree grid is coarse (8 m).
 - Combat keeps shooting at a Colossus while it staggers and kneels; those hits do nothing.
 - Ships do not avoid each other or react to moving Colossi, and they do not leave.

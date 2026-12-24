@@ -32,8 +32,8 @@ export class Defense {
     if (k === 'orbital') this.orbAt = this.t + this.orbTotal(); if (k === 'nuke') this.nukeAt = this.t + this.d.nukeCd; }
   orbTotal() { const u = this.sites.find(q => q.kind === 'uplink'); return this.d.orbitalCd * (u && u.lost ? 2 : 1); }
   onShipHit(i, hits) { this.note('ship_hit', '', hits >= SHIP_HITS ? 0 : 7); if (hits >= SHIP_HITS) { this.down++; this.note('ship_down', '', 25); if (this.shipsUp < this.d.ships) this.nextShip = Math.min(this.nextShip < 0 ? 1e9 : this.nextShip, this.t + 60); } }
-  onBeam() { this.note('beam', '', -3); }
-  onNuke(x, z) { const g = this.w.city.buildings; let n = 0; for (let b = 0; b < g.count; b += 3) if (Math.abs(g.x[b] - x) < 700 && Math.abs(g.z[b] - z) < 700) n++; if (n > 25) this.note('nuke_city', '', -Math.min(12, 4 + n / 30)); }
+  onBeam() { if (!this.on) return; this.note('beam', '', -3); }
+  onNuke(x, z) { if (!this.on) return; const g = this.w.city.buildings; let n = 0; for (let b = 0; b < g.count; b += 3) if (Math.abs(g.x[b] - x) < 700 && Math.abs(g.z[b] - z) < 700) n++; if (n > 25) this.note('nuke_city', '', -Math.min(12, 4 + n / 30)); }
   tick(dt) { if (!this.on || this.phase === 'plan') return; const w = this.w, T = w.combat.theatre, d = this.d, D = w.destruct; this.t += dt; if (this.phase === 'won' || this.phase === 'lost') return; const slow = w.tickNo % 10 === 0;
     if (this.phase === 'countdown' && this.t >= d.first) this.phase = 'war';
     if (!this.orbOnline && this.t >= this.orbAt) { this.orbOnline = true; w.emit(EV.CALLOUT, MSG.ORBITAL_ONLINE); } if (!this.nukeOnline && this.t >= this.nukeAt) { this.nukeOnline = true; w.emit(EV.CALLOUT, MSG.NUKE_ONLINE); }

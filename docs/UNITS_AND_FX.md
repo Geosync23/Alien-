@@ -15,7 +15,8 @@ The shared data contract is `src/shared/const.js` (snapshot layout, flags, event
 | `src/fx/fx.js` | Turns events and unit states into effects; public helpers for other systems | `FX` |
 | `src/fx/particles.js` | The GPU pools and their shaders | `Ring`, `Particles`, `Fires`, `Streaks`, `Trails`, `Debris`, `PT`, `premul`, `FIRE_GLSL`, `quadGeo`, `PFRAG` |
 | `src/fx/beam.js` | Energy columns: mothership beam and orbital laser | `getBeams` |
-| `src/fx/wave.js` | The wall of fire of the city-killing blast | `WaveMesh` |
+| `src/fx/wave.js` | The wall of fire of the city-killing blast, and the pale dust wall of the nuke | `WaveMesh` |
+| `src/fx/nuke.js` | The human nuke: warhead, flash, ray-marched mushroom cloud, fallout; thin pressure domes for all big explosions | `NukeFX`, `Shells`, `cloudShape`, `NUKE_LIFE` |
 | `src/fx/tex.js` | Procedural noise texture and smoke puff atlas, built at start-up | `noiseTex`, `puffAtlas` |
 | `src/fx/terrainTex.js` | Terrain heights as a texture that vertex shaders can read | `terrainTex`, `terrGLSL` |
 | `test/D_units.js`, `test/D_fx.js`, `test/D_live.js` | Test pages, see section 8 | |
@@ -141,6 +142,28 @@ Two slow memories give the war a lasting look:
 - **Beams.** `getBeams` returns one shared object with 8 slots: 0 to 2 for motherships, 3 to 7 for orbital lasers. `set(slot, bottom xyz, top xyz, radius, strength, r, g, b)` switches one on, `off(slot)` switches it off. Burning slots are packed to the front; with none burning, the mesh is hidden.
 - **Orbital laser.** `EV.ORBITAL` first draws converging thin rays for the telegraph time, then the column, shock ring, sparks and molten ground.
 
+### 2.10a The nuke (`src/fx/nuke.js`)
+`EV.NUKE` (ground zero, blast radius a, wave duration b, warning c) starts everything; `NukeFX.tick` runs once per snapshot, `NukeFX.update` once per frame.
+- **Warning**: the warhead comes down on a slanted straight line at 1450 m/s of descent and lands exactly at c. Glowing head, burning wake and white trail are trail segments that continue from the last end time (`n.te`), so tick jitter leaves no gaps. A red ray, ring and light mark the ground.
+- **Detonation** (t0 = event time + c): two flashes, sparks, debris, scorch, refraction shock, shake by distance and again when the front (340 m/s) reaches the camera. `env.exposure` is pulsed twice and returns to exactly 1 after 9 s. The simulation's own `BLASTWAVE` within 80 m and 1.2 s is recognised (`nk.at`) and drawn as a pale dust wall with little fire; its `EXPLOSION` over 40 m is skipped, because the nuke draws its own.
+- **Cloud** (`Volume`): ray-marched against a signed distance shape (rolling ring, dome, stem, dust skirt) displaced by a small 3-D noise texture, into an off-screen square (low 224, med 320, high 448, ultra 512 pixels; 26/34/46 steps), then drawn as **one** quad. The fill cost is therefore fixed, whatever part of the screen it covers. The quad is anchored in the world, so the image can be a few frames old: it is redrawn every frame for the first 6 s, every 2nd until 30 s, every 4th afterwards, and at once when the camera moves. At most two clouds exist.
+- `cloudShape(t, S)` gives height, ring, tube, stem and skirt radii. S is 0.74 of the blast radius: with the game's 820 m the top reaches about 1.6 km.
+- **It must not hide the game**: after 9 to 15 s the cloud fades to 28 % while it covers the point the camera looks at, and comes back when it does not. It lives `NUKE_LIFE` = 115 s, drifting and eroding from 48 s.
+- Light: keep the lasting light near 1. The eye adaptation in `engine.js` answers a strong light at the camera target by darkening the whole picture.
+- `globalThis.__skipMarch = true` suppresses the ray march; test pages use it to fast-forward under software GL.
+
+### 2.10b Blasts on the ground
+- Ground explosions of every kind throw 2 to 5 fingers of earth, clods, a dust skirt, a pressure ring 3.6 radii wide and a haze that stays 5 to 9 s; from 5 m radius also a thin pressure dome (`fx.shells`, one draw).
+- `fx._blast` keeps the last six ground blasts in `uBl` (x, z, reach = 3.4 radii, time). The infantry shader reads it: living soldiers inside are knocked off balance away from the blast, fall when close, and get up. Purely visual, no simulation state.
+- **Thrown bodies** (`FL.FLUNG` + `FL.DYING`): tumble by `aimPitch` about the hips, limbs flail; `tw` blends into the corpse pose in the tick after landing. All levels of detail do it. `fx._flung` adds dust in flight and a thud of dust on landing.
+- **Knocked down** (`FL.FLUNG` without `FL.DYING`): lies on back or belly. The packing step eases this over 0.15 s down and 0.7 s up in `UnitRenderer.down`; it overwrites `aimPitch` with 0..1 and keeps the flag set until the soldier stands.
+
+### 2.10c Mothership damage, drive and orbital hits
+- **Three stages** from HP alone (`stage(hp)`: below .84, .5, .17): each opens one breach. `uBr` holds local x, z, radius and heat for three breaches per ship. The vertex shader caves the hull in, the fragment shader draws burning decks and bulkheads inside by interior mapping, a molten rim, glowing cracks, and bites out of the rim for breaches beyond 400 m. `BREACH` lists default places; if the orbital laser struck within the last 12 s the breach opens there (`ShipRenderer.strike`).
+- `uSx` = drive glow, emitter heat, power flicker, share of lost rim lights. Per tick `_wounds` adds smoke, plasma vents, falling plates and, from stage 2, secondary explosions. `_burst` is the moment a breach opens.
+- **Repositioning**: the drive value follows horizontal speed (5 to 47 m/s) and lights eight vortices, the belly grooves, a haze under the hull and dust in the streets below. **After firing**, doors and well glow and steam for 16 s.
+- **Orbital laser on a hull**: `ctx._ships.near()` decides it when the event arrives. The beam then follows the moving hull, pierces it after 0.35 s and reaches the city thinner (visual only), with metal fountains, a jet out of the belly and explosions running outwards. The hull is not dithered away while it is being hit.
+
 ### 2.11 Lights and scorch
 Effects do not own lights. `env.addLight(x, y, z, radius, r, g, b, life)` queues a short light; the engine keeps the most important ones (4, 6 or 8 depending on tier). `env.stamp(x, z, radius, char, heat, dust)` queues a permanent mark on the ground. `env.addShock` adds a screen distortion; explosions of 9 m and more (except the dusty `COLLAPSE` kind) and blast waves already trigger it in `src/render/field.js`, so do not add a second one.
 
@@ -173,6 +196,7 @@ Snapshot buffers are pooled. They are valid while they are current and then whil
 | `FIRE` | FX | Lasting fire with smoke; feeds the pillar grid |
 | `CRATER` | FX | Uploads the changed terrain texels (`terr.mark`); the ground itself is drawn by the city renderer |
 | `BLASTWAVE`, `ORBITAL` | FX | See 2.10 |
+| `NUKE` | FX (`fx.nk`) | See 2.10a |
 | `SHIELD_HIT` | FX and ShipRenderer | Sparks; shield ripple (at most four new ones per tick) |
 
 `CELL`, `COLLAPSE`, `BUILDING_GONE` and `SEG_BREAK` are not handled here. The building and city renderers react to them and call the FX helpers. `HEAVY` belongs to the heavy-unit renderer. The last field of every event is a delay in seconds, added to its start time.
@@ -212,6 +236,10 @@ Snapshot buffers are pooled. They are valid while they are current and then whil
 | Beam radius and colour | `beams.set` calls | mothership 44 m, cyan; orbital uses the event radius, gold | |
 | Wave height | `wave.set` call in `FX.update` | about 195 m at first, falling | |
 | Hull detail | `K` in `hullGeo` | low .5, med .75, high 1 | Number of greeble boxes |
+
+| Cloud resolution, steps | `Volume` constructor | see 2.10a | The nuke's GPU cost; steps first, then resolution |
+| Cloud heat | `heat` in `Volume.update` | three decays: 1.6, 9, 24 s | How long it glows |
+| `BREACH`, `stage` | `units/ships.js` | three places, .84/.5/.17 | Damage stages |
 
 ## 5. How to extend
 
@@ -336,6 +364,9 @@ One browser at a time; keep images small. Software rendering is slow. Images go 
 | Effects | `node tools/shot.mjs test/D_fx.js shots/f --q "map=classic&s=boom&d=130&p=.3" --at 1.1,1.6,3` |
 | Other effect scenes (`s=`) | `fires`, `pillars` (use `d=5500`), `collapse`, `wave`, `orbital`, `fight`, `ground`, `lift`, `ship` |
 | Mothership states | `s=ship&st=hover`, `arrive`, `charge`, `bay`, `fire`, `hit`, `crash`, `wreck` |
+| Nuke, blasts on infantry | `s=nuke&b=1&d=2600&p=.35&ty=450&quick=1` (`nx` moves ground zero), `s=hit&d=34&r=7&quick=1`. `quick=1` renders only the shots |
+| Mothership damage and drive | `s=ship&st=dmg&n=1` (or 2, 2.7), `st=move`, `cool`, `orb`; `tx`, `tz` shift the camera target |
+| Scripted effects in the real game | `node test/fx_game.mjs prefix "map=mega&usebin" '1|[{"cmd":"nuke","x":0,"z":0}]|0,200,0,2600,.6,.35;9|-|-'` |
 | Close views in the real game | `node test/lead_views.mjs 72 name "map=mega" atroop,troop,tank` |
 | Triangles by material | `node test/e_cost.mjs "map=classic&quality=med&cmd=auto" "view:0,0,260,.78,.55" 60` |
 
@@ -348,6 +379,9 @@ Expected and harmless: the test pages show bare ground instead of a city. On the
 Good results: units have clean silhouettes and no loose parts; explosions go from flash to fire to dark smoke within 2 to 3 s; a battle at 1000 m shows two coloured, sparkling masses.
 
 ## 9. Known gaps
+- The nuke's GPU time on a phone is unmeasured; only the design keeps it bounded. Its cloud is drawn at one depth (0.7 radii in front of its axis), so tall buildings just in front of it can be covered.
+- Knock-back from `uBl` remembers six blasts within 1300 m of the camera; in heavy shelling older ones are cut short.
+- The orbital beam that leaves a pierced hull burns the ground visually only; the simulation does no damage there.
 - No recorded GPU timings from a real phone.
 - Smoke has no depth sorting, so overlapping plumes can blend in the wrong order.
 - Landed parachutes are culled with an approximate height (the camera's height, or 20 m when the camera is above 200 m). On high ground they can vanish at the screen edge or be skipped wrongly near the camera.

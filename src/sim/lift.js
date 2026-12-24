@@ -3,7 +3,7 @@
 import { K, EV, EXPL, SHOT, STRIDE, HALF } from '../shared/const.js'; import { rnd, rr } from './units.js';
 const wrap = a => a - Math.round(a * .15915494) * 6.2831853, HELI_V = 88, CARGO_V = 118, HELI_FAR = 2700, PAD_R = 3800, CARGO_FAR = 3500, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 // far from the fight craft race, then slow down to the speeds everybody will see
-const heliV = d => HELI_V + clamp((d - 620) * .26, 0, 220), cargoV = d => CARGO_V + clamp((d - 330) * .36, 0, 400);
+const heliV = d => HELI_V + clamp((d - 540) * .3, 0, 230), cargoV = d => CARGO_V + clamp((d - 330) * .36, 0, 400);
 export const HELI_LOAD = 48, CARGO_LOAD = 96, POD_LOAD = 22;
 export class Lift {
   constructor(c) { this.c = c; this.w = c.world; this.U = c.units; this.A = c.air; this.G = c.ground; this.T = c.theatre; this.D = c.units.D; const N = c.units.N; this.g2 = new Int16Array(N).fill(-1); this.k = new Float32Array(N); this.t0 = new Float32Array(N); this.pods = []; this.rot = 0; }
