@@ -20,7 +20,7 @@ export function variantOf(style, seed, nx, ny, nz) {
     case S.TOWER_DECO: return mn >= 4 ? (r < .8 ? VAR.SETBACK : VAR.NOTCH) : VAR.FULL;
     case S.BRUTALIST: if (mn >= 4 && ny >= 4 && r < .35) return VAR.STILTS; if (mx >= 4 && ny >= 3 && r < .75) return VAR.TERRACE; if (mn >= 4) return VAR.H; return VAR.FULL;
     case S.CIVIC: return VAR.CIVIC;
-    case S.SUBURB: return mx >= 3 && ny >= 2 ? VAR.GARAGE : mn >= 2 && mx >= 3 && r < .35 ? VAR.L : VAR.FULL; case S.FARMHOUSE: return mx >= 3 && mn >= 2 && r < .5 ? VAR.L : VAR.FULL; case S.SILO: return mn >= 2 ? VAR.ROUND : VAR.FULL;
+    case S.SUBURB: return mx >= 3 && ny >= 2 ? VAR.GARAGE : mn >= 2 && r < (mx >= 3 ? .6 : .3) ? VAR.L : VAR.FULL; case S.FARMHOUSE: return mx >= 3 && mn >= 2 && r < .5 ? VAR.L : VAR.FULL; case S.SILO: return mn >= 2 ? VAR.ROUND : VAR.FULL;
     case S.CHURCH: return VAR.CHURCH; case S.SCHOOL: return mn >= 4 ? VAR.SCHOOL : VAR.FULL; case S.MALL: return mn >= 6 && ny >= 2 ? VAR.MALL : VAR.FULL; case S.HOSPITAL: return mn >= 4 && ny >= 4 ? VAR.HOSPITAL : VAR.FULL; case S.SLAB: return ny >= 5 && mn >= 2 && r < .3 ? VAR.STILTS : VAR.FULL;
     case S.TOWER_MODERN: return mn < 3 ? VAR.FULL : mn >= 4 && r < .22 ? VAR.CHAMFER : r < .4 && nx === nz ? VAR.TWIST : mn >= 5 && r < .62 ? VAR.SLOT : r < .8 ? VAR.BUNDLE : VAR.WEDGE; case S.TOWER_TWINSLAB: return nx >= 3 && nz >= 3 ? VAR.OFFSLAB : VAR.FULL;
     case S.LM_CAPITOL: return VAR.CAPITOL; case S.LM_SPIRE: return VAR.SPIRE; case S.LM_STADIUM: return VAR.STADIUM; case S.LM_STATION: return VAR.STATION;

@@ -3,11 +3,12 @@
 // MAP is fixed for the life of the page/worker/process, so everything below stays a plain constant (safe to bake into GLSL and typed-array sizes).
 // Page: ?map=metro or globalThis.__skyMap (set by index.html). Worker: host.js prefixes the script. Node: SKY_MAP=metro node test/x.mjs
 const DEFAULT_MAP = 'classic'; // the lead flips this to metro once it is ready
-export const MAP = (() => { const g = globalThis; let m = g.__skyMap; if (!m && g.location?.search) m = new URLSearchParams(g.location.search).get('map'); if (!m && g.document) for (const f of [() => g.name, () => g.localStorage.skyfall]) try { m ||= JSON.parse(f() || '{}').map; } catch { } if (!m && typeof process !== 'undefined') m = process.env?.SKY_MAP; return m === 'metro' || m === 'classic' ? m : DEFAULT_MAP; })();
-export const METRO = MAP === 'metro';
-export const WORLD = METRO ? 9216 : 4096, HALF = WORLD / 2;
-export const TERRAIN_CELL = 8, TERRAIN_N = WORLD / TERRAIN_CELL + 1;   // 513 | 1153
-export const MASK_CELL = 4, MASK_N = WORLD / MASK_CELL;               // 1024 | 2304 (NOT a power of two: never use &1023 or >>10, use % and /)
+export const MAP = (() => { const g = globalThis; let m = g.__skyMap; if (!m && g.location?.search) m = new URLSearchParams(g.location.search).get('map'); if (!m && g.document) for (const f of [() => g.name, () => g.localStorage.skyfall]) try { m ||= JSON.parse(f() || '{}').map; } catch { } if (!m && typeof process !== 'undefined') m = process.env?.SKY_MAP; return m === 'metro' || m === 'classic' || m === 'mega' ? m : DEFAULT_MAP; })();
+export const METRO = MAP !== 'classic';  // either big map (streaming, sparse data, rural edges...)
+export const MEGA = MAP === 'mega';     // the 10x map; use only where it must differ from metro
+export const WORLD = MEGA ? 13312 : METRO ? 9216 : 4096, HALF = WORLD / 2;
+export const TERRAIN_CELL = 8, TERRAIN_N = WORLD / TERRAIN_CELL + 1;   // 513 | 1153 | 1665
+export const MASK_CELL = 4, MASK_N = WORLD / MASK_CELL;               // 1024 | 2304 | 3328 (NOT a power of two: never use &1023 or >>10, use % and /)
 export const TICK_HZ = 20, TICK = 1 / TICK_HZ;       // fixed sim tick; renderer interpolates between the last two snapshots
 export const CW = 7, CH = 7;                          // building cell: 7m x 7m footprint, 7m tall (two 3.5m floors)
 

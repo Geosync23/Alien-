@@ -107,3 +107,10 @@ Uses sim.ops: on-screen battle/deployment/FOB markers with edge arrows, tactical
 A city/* except rural; I city/rural/*; B structures/*; H landmarks/*; C sim/{combat,air,ground,civ,nav,units,heavies,...}.js; D units/*, fx/*; E render/*, core/engine.js, sim/host.js, heavy/* (perf + metro sweep only); G core/{camera,cinema,skyline}.js, ui.js, index.html, audio/*, new core/track.js; Lead shared/*, sim/{world,worker,ships,director}.js, main.js.
 Machine: 4 shared cores, 8 agents. One browser at a time each, about a minute per command, small screenshots, unique file names. No git commits or git checkout/stash/reset. Kill only your own processes.
 - Lead wiring available to G: handlers.map ('classic'|'metro'), handlers.setMap(name) (saves + reloads), handlers.send(cmdObject), handlers.beginSetup(), handlers.endSetup() (ends planning and starts the auto battle). C: expose `combat.setup` (bool); the director waits while it is true.
+
+## MEGACITY (added after the user saw Metro: "I want this sprawl to really go... maybe even twice as much")
+Three maps: classic 4096 m, metro 9216 m, **mega 13312 m** (10x classic area, 2x metro). `METRO` is now true for BOTH big maps, `MEGA` only for mega; TERRAIN_N 1665, MASK_N 3328. Test with `map=mega` / `SKY_MAP=mega`.
+- Metro's layout is frozen soon as a pre-built file and stays selectable; mega becomes the default if phones cope.
+- 38-45k buildings, so ids exceed Int16: anything holding a building id needs Uint16 or Int32 (B lifts the 32767 limit; hard limit 65535 with 65535 = none).
+- Mega budgets on a med phone: the SAME draw calls, triangles, GPU memory and frame time as metro. Extra area must cost only sim data: city arrays <= 60 MB raw, worker <= 300 MB, main typed arrays <= 180 MB, download <= 15 MB. Any full-map raster at 4 m is 11M cells, so each one must be Uint8 or sparse or windowed.
+- Fighting stays concentrated in named battles; do not spread units thinner.
