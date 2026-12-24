@@ -22,7 +22,7 @@ The same with `SKY_MAP=metro` and `SKY_MAP=capital`. The city object must stay p
 5. Publish `dist/index.html` and both `.bin` files.
 
 ## Publishing as a Claude artifact
-Three files are sent: `index.html`, `city-mega-7.bin`, `city-metro-7.bin` (names must not change; the page fetches them relatively). Updating an existing page needs its id (`docs/STATUS.md`) and current version, and the owner's account. The page runs in a sandbox: no alerts, downloads or outside requests; Google Fonts are allowed; workers from blob URLs work. `.bin` files are not delivered to visitors of a public link.
+Four files are sent: `index.html`, `city-mega-7.bin`, `city-capital-7.bin`, `city-metro-7.bin` (names must not change; the page fetches them relatively). Updating an existing page needs its id (`docs/STATUS.md`) and current version, and the owner's account. The page runs in a sandbox: no alerts, downloads or outside requests; Google Fonts are allowed; workers from blob URLs work. `.bin` files are not delivered to visitors of a public link.
 
 ## Anywhere else
 Any static host works, for example GitHub Pages with the contents of `dist/`. No special headers are needed (no SharedArrayBuffer).

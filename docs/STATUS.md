@@ -1,25 +1,12 @@
 # Status
 _Update this file in every working session. Newest information wins over every other document._
 
-**Last updated:** 24 December 2026 · **Release:** v2 (commit `72f06c9`). `main` is slightly ahead: small interface fixes and documentation, not yet on the live page
-
-## In progress: round 3 (started 24 December 2026)
-Requested by the owner: heavier blast impact on ground troops; a human nuke; motherships that reposition and fire again; aircraft that take off from air bases and carriers or arrive from far away, quickly; a **Defense mode** with three resources, morale and an alien commander (`docs/DEFENSE_MODE.md`); a fourth map, Capital (11 km, Megacity's shape), with map choice in every mode; a more polished title, loading screen and taglines.
-| Part | State |
-|---|---|
-| Mothership repositioning, nuke logic (`sim/ships.js`) | Done; `test/lead_move.mjs` |
-| Defense rules and logic (`shared/defense.js`, `sim/defense.js`) | Written; being balanced with `test/defense_bot.mjs` |
-| Aircraft arrivals, flung soldiers, base health, battle outcomes (`sim/air.js`, `ground.js`, `theatre.js`) | Worker in progress |
-| Nuke, impact and mothership damage visuals (`fx`, `units`) | Worker in progress |
-| Menus, defense interface, loading screen, sound (`ui.js`, `core/defend.js`) | Worker in progress |
-| Base-road fix, `keySites`, landmark damage for the simulation, Capital map, re-bakes (`city`, `landmarks`, `assets`) | Done and validated; `LandmarkFall` still has to be wired into the simulation |
-| `main.js` wiring: `defense`, `beginDefense`, `menu`, `launch`, `pending` handlers | To do |
-| `docs/TESTING.md` | Not written yet |
+**Last updated:** 24 December 2026 · **Release:** 3 (Defense mode, nuke, Capital map), live. `main` equals the live page
 
 ## What is live
 | Page | Contents | Artifact id |
 |---|---|---|
-| Skyfall invasion simulator | Release 2: three maps, ground war, tracking, planning | `1c2e1f64-e027-4ef4-9bac-83ba752121a7` |
+| Skyfall invasion simulator | Release 3: four maps, Defense mode, nuke, ground war, tracking, planning | `1c2e1f64-e027-4ef4-9bac-83ba752121a7` |
 | Skyfall original | Release 1, frozen on purpose so the owner can always go back; do not update | `acb86440-b2c3-4bf6-81ac-2a28d81a1484` |
 
 Both are private Claude artifacts of the owner's account. From another account they cannot be updated: publish a new page from `dist/` and record its id here (`docs/RELEASING.md`).
@@ -29,6 +16,8 @@ Both are private Claude artifacts of the owner's account. From another account t
 2. Does Megacity load on the phone, or did it step down to Metro?
 3. First impressions of the sound: nobody has ever listened to it.
 4. Whether the mothership should be resized for the bigger maps. They said: not now.
+
+5. Is Defense mode fun and fair for a human? It was balanced only with scripted players (`docs/TESTING.md`, balance table).
 
 ## Never verified
 No real phone or GPU has been available to any build session: frame rate, heat, iOS memory limits, Safari behaviour, touch feel and audio are confirmed only by the owner's comments on release 1 ("running very well", some stutter in heavy moments, imperfect frame pacing). Release 2 contains fixes for exactly that, measured only with software rendering.
@@ -48,6 +37,10 @@ No real phone or GPU has been available to any build session: frame rate, heat, 
 | Low street views in a battle can approach the draw and triangle budgets | props, structures, units | See `docs/TESTING.md`, `r2_cost` |
 | Visitors on a public link do not receive the `.bin` city files | artifact host | Their device generates the city: slow. Share the original instead, or host elsewhere |
 | 8 to 29 mask squares can differ between sim and page after bridges fall | crater order | Affects camera height and tap picking only |
+| Sim tick at full army size (high quality) has a p95 of about 22 ms on a shared machine | `sim/*` | Budget was 16 ms; the hard limit is 50 ms |
+| Flung vehicles spin but never flip | snapshot has no pitch or roll for ground units | |
+| Orbital hit through a hull burns the ground below only visually | `fx`, `sim/ships.js` | |
+| The jet take-off camera shot may show an empty runway | `core/cinema.js` | Seen once |
 
 ## Ideas and requests on the table
 - On-foot play at street level (the city is detailed for it; interiors are not planned).

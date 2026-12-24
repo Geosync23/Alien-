@@ -38,13 +38,13 @@ Test mode (`?test`) skips the live loop and exposes `window.__step(t)`, which ad
 Metres, seconds, Y up, origin at downtown, world spans ±`HALF`. Yaw: forward = (sin, 0, cos), equal to THREE `rotation.y`; models face +Z. Building cells are 7 x 7 x 7 m (two storeys). Colours are linear, lighting is HDR, emissive above about 1.5 blooms. Water level is 0.
 
 ## Maps
-| | classic | metro | mega |
-|---|---|---|---|
-| World width | 4096 m | 9216 m | 13312 m |
-| `TERRAIN_N` (8 m) / `MASK_N` (4 m) | 513 / 1024 | 1153 / 2304 | 1665 / 3328 |
-| Buildings / props | 9,155 / about 123k | 21,509 / 317k | 48,999 / 655k |
-| Shipped as | generated on the device | 6.3 MB file | 13 MB file |
-`METRO` is true for both big maps, `MEGA` only for the largest.
+| | classic | metro | capital | mega |
+|---|---|---|---|---|
+| World width | 4096 m | 9216 m | 11264 m | 13312 m |
+| `TERRAIN_N` (8 m) / `MASK_N` (4 m) | 513 / 1024 | 1153 / 2304 | 1409 / 2816 | 1665 / 3328 |
+| Buildings / props | 9,155 / about 123k | 21,613 / about 317k | 35,809 | 49,006 / about 655k |
+| Shipped as | generated on the device | 6.3 MB file | 9.5 MB file | 13 MB file |
+`METRO` is true for the three big maps, `MEGA` for capital and mega, `CAPITAL` only for capital.
 
 ## Budgets (medium quality, phone)
 Up to 260 draw calls and 1.8M triangles per frame including shadows; sim tick 95th percentile at most 16 ms; main-thread arrays at most 180 MB; GPU about 300 MB; worker about 300 MB; download at most 15 MB.

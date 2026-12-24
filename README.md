@@ -1,9 +1,10 @@
 # Skyfall
 A massive alien-invasion battle simulator that runs in a web browser, on strong phones and laptops. Built from scratch with Three.js and no game engine.
 
-- **Three destructible cities**: Megacity (13 km across, about 49,000 buildings), Metro (9 km, about 21,500) and Classic (4 km, about 9,200). Buildings break cell by cell, towers topple into each other, bridges fall.
+- **Four destructible cities**: Megacity (13 km across, about 49,000 buildings), Capital (11 km, about 36,000), Metro (9 km, about 21,600) and Classic (4 km, about 9,200). Buildings break cell by cell, towers topple into each other, bridges fall.
 - **Tens of thousands of simulated units**: flocking fighter swarms and jets, infantry battalions, tanks, helicopters, walkers, paratroopers, drop pods, a naval fleet, bombers, artillery and a skyscraper-sized walking Colossus.
 - **Motherships** a kilometre wide with a city-killing beam, and an orbital laser to answer them.
+- **Defend the city**: a full game mode with three resources, key sites, morale, an orbital laser that has to charge, a nuke and an alien commander.
 - **Watch, command or prepare**: a cinematic auto battle, direct commands, or a planning phase where you place your defences first. Follow any battle from transport to front line.
 
 ## Run it
@@ -12,7 +13,7 @@ npm install
 npm run build
 npx http-server dist      # or any static file server, then open it in a browser
 ```
-The page works from a single `index.html`; the two `city-*.bin` files beside it make the big maps load quickly. Without them the device builds the city itself, which is slow.
+The page works from a single `index.html`; the `city-*.bin` files beside it make the big maps load quickly. Without them the device builds the city itself, which is slow.
 
 ## Controls
 Drag to pan, right-drag or two fingers to rotate and tilt, scroll or pinch to zoom, double-tap to dive in. Tap the city to call a strike, send troops or set up a forward base. Keys: `Space` pause, `I` overview, `C` chase a unit, `V` cinematic camera, `B` auto battle, `M` sound, `H` hide interface.
