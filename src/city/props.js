@@ -12,3 +12,6 @@ export const IS_TREE = t => t <= 5;
 export const IS_CAR = t => t >= 20 && t <= 25;
 // Ground look classes, city.look raster (same 1024 grid as the mask): how the non-road ground of a block is surfaced.
 export const LOOK = { YARD: 0 /* mixed concrete + weeds */, PAVED: 1, GRASS: 2, PLAZA: 3, GARDEN: 4 /* suburban lawns + hedges */, INDUSTRIAL: 5, SAND: 6, WILD: 7, FIELD: 8 /* sports pitch */, PARKING: 9, BED: 10 /* under water */ };
+
+// ground looks as a plain array: classic/metro store them raw, mega run-length encoded (city.lookRle)
+export const lookOf = city => { if (city.look) return city.look; const { len, val } = city.lookRle; let n = 0; for (let i = 0; i < len.length; i++) n += len[i]; const o = new Uint8Array(n); for (let i = 0, p = 0; i < len.length; i++) { o.fill(val[i], p, p + len[i]); p += len[i]; } return o; };

@@ -48,7 +48,7 @@ class Landmark {
     this.hooks.tick?.(this, dt, this.sys.t); const pw = this.power < 1 ? (this.power <= 0 ? 0 : R() < .12 ? .2 : this.power) : 1; if (pw !== this.pt) { this.pt = pw; for (const p of this.P) this.sys.data[p.i * 20 + 12] = p.broken ? 0 : pw; this.sys.dirty = true; }
     return A.length || T.length || this.hinges.length || this.emit.length || cool || this.power < 1 && this.power > 0; }
 }
-const START = 140; // ms of building allowed in the constructor
+const START = 90; // ms of building allowed in the constructor
 function free() { this.array = null; } // the CPU copy is not needed once the GPU has it
 export class LandmarkRenderer {
   // Lazy: the constructor only places everything and builds the light (far) geometry of the nearest sites for ~START ms; the rest follows one per frame, close-up detail in small slices when the camera approaches.
@@ -56,6 +56,8 @@ export class LandmarkRenderer {
     this.todo = placeLandmarks(city).filter(s => MODELS[s.kind] && (!only || only.includes(s.kind))); const pr = ctx.cityRenderer?.props; if (pr?.each && pr.set) for (const s of this.todo) for (const [x, z, r] of s.clear) if (r > 0) pr.each(x, z, r, (k, o) => pr.set(o, 3, 0, 1)); this.todo.forEach((s, i) => { s.i = i; });
     const rows = MAP === 'classic' ? 16 : MAP === 'metro' ? 40 : 88; this.data = new Float32Array(PW * 5 * rows * 4); this.maxParts = PW * rows; this.tex = new THREE.DataTexture(this.data, PW * 5, rows, THREE.RGBAFormat, THREE.FloatType); this.tex.needsUpdate = true; this.mats = landmarkMaterials(ctx, this.tex); this.sprays = new Sprays(ctx, this.mats.uniforms.uParts);
     const c = this.cam, D = s => Math.hypot(s.x - c.x, s.z - c.z) - s.r * 3; this.todo.sort((a, b) => D(b) - D(a)); while (this.todo.length && performance.now() - T0 < START) this.make(this.todo.pop()); this.sprays.build(); }
+  // startup with a live loading screen: a few hundred ms more of light builds, yielding every ~25 ms
+  static async create(ctx, city, caps, breathe) { const L = new LandmarkRenderer(ctx, city, caps); let sum = 0; while (L.todo.length && sum < START * 2) { await breathe(); const t = performance.now(); do L.make(L.todo.pop()); while (L.todo.length && performance.now() - t < 25); sum += performance.now() - t; } L.sprays.build(); return L; }
   // light build of one site
   make(s) { const t0 = performance.now(), ctx = this.ctx, city = this.city, n = this.nParts; try { const k = new Kit(city.seed * 31 + s.i * 977 + 5, true), g = new Kit(3), c = Math.cos(s.yaw), sn = Math.sin(s.yaw); const env = { site: s, sprays: [], glass: g, rnd: mulberry(city.seed * 7 + s.i), gh: (x, z) => surfaceHeight(city, s.x + x * c + z * sn, s.z - x * sn + z * c) - s.y, bed: (x, z) => groundHeight(city, s.x + x * c + z * sn, s.z - x * sn + z * c) - s.y, low: ctx.quality.name === 'low' }; const hooks = MODELS[s.kind](k, env); k.light(); if (n + k.parts.length > this.maxParts) throw new Error('part table full'); this.nParts += k.parts.length;
       const lm = new Landmark(this, s, k, hooks, n), geo = k.build(n); lm.kit = k; lm.sph = new THREE.Sphere(new THREE.Vector3(s.x, s.y + lm.h * .45, s.z), Math.hypot(lm.r * 1.05, lm.h * .6) + 6); lm.sr = lm.sph.radius; const m = lm.mesh = new THREE.Mesh(this.geo(lm, geo), this.mats.solid); m.matrixAutoUpdate = false; ctx.castShadow(m); ctx.scene.add(m); if (g.nv) { const gg = g.build(n); this.geo(lm, gg); const q = lm.gmesh = new THREE.Mesh(gg, this.mats.glass); q.matrixAutoUpdate = false; q.renderOrder = 4; ctx.scene.add(q); } env.glass = null; lm.t = geo.userData.t;
