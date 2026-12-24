@@ -1,5 +1,5 @@
 # Landmarks and military bases
-Landmarks are the unique, authored, code-built set pieces of the city: statue, Ferris wheel, cathedral, cooling towers, refinery and so on. Military bases are the army bases, air bases and field camps that reinforcements come from. Placement is a pure function of the city, so the simulation (worker) and the page (main thread) agree without exchanging messages. The models and their destruction exist only on the page. The simulation knows landmarks only as solid footprints and spawn points; it does not know when one has been destroyed (see "Known gaps").
+Landmarks are the unique, authored, code-built set pieces of the city: statue, Ferris wheel, cathedral, cooling towers, refinery and so on. Military bases are the army bases, air bases and field camps that reinforcements come from. Placement is a pure function of the city, so the simulation (worker) and the page (main thread) agree without exchanging messages. The models and their destruction exist only on the page. The simulation knows landmarks as solid footprints, spawn points and key sites. `LandmarkFall` gives it deterministic landmark damage (section 3, "Landmark damage in the simulation").
 
 ## 1. Files
 All in `src/landmarks/` unless stated otherwise.
@@ -11,6 +11,8 @@ All in `src/landmarks/` unless stated otherwise.
 | `bake.mjs` | Node script that writes `placed.js` | none |
 | `layout.js` | Pure layouts of the army base and the air base, in local metres | `armyLayout`, `airLayout`, `armySites`, `airSites` |
 | `bases.js` | Pure base list and solid footprints | `militaryBases`, `baseSites`, `landmarkBlocks`, `blockedCells`, `armySolid`, `airSolid` |
+| `sites.js` | Key sites of defense mode | `keySites` |
+| `fall.js` | Pure landmark damage for the simulation, and the event-to-damage rules shared with `render.js` | `LandmarkFall`, `eventHits` |
 | `kit.js` | Geometry kit: primitives, parts, detail tiers, deferred detail. Imports THREE | `Kit`, `MAT`, `F`, `C`, `MID`, `N`, `TAU`, `smin`, `capsule`, `ell` |
 | `models.js` | Registry from kind to builder function | `MODELS` |
 | `m_leisure.js` | wheel, funpier, fountain, media; shared helpers | builders, `burn`, `lampPost`, `stall`, `railing` |
@@ -25,14 +27,14 @@ All in `src/landmarks/` unless stated otherwise.
 | `render.js` | `LandmarkRenderer`: lazy building, detail levels, damage, collapse, events | `LandmarkRenderer` |
 | `test/h_land.js` | Screenshot test page | none |
 
-`layout.js`, `place.js`, `placed.js` and `bases.js` must stay free of THREE and of the DOM, because the simulation worker imports them.
+`layout.js`, `place.js`, `placed.js`, `bases.js`, `sites.js` and `fall.js` must stay free of THREE and of the DOM, because the simulation worker imports them.
 
 ## 2. How it works
 ### Conventions
 Metres, Y up. Local to world: `X = x + lx*cos(yaw) + lz*sin(yaw)`, `Z = z - lx*sin(yaw) + lz*cos(yaw)`. A yaw of 0 faces +Z. A builder works in local coordinates whose origin is the site at `site.y`; `env.gh(x, z)` gives the ground height relative to that.
 
 ### Catalogue
-Coordinates are the stored seed 7 positions, rounded, as of this writing. `placed.js` is the authority. A dash means absent.
+Coordinates are the stored seed 7 positions of an earlier bake, rounded: use them as orientation only. `placed.js` is the authority. Capital has the same set as mega, at shorter distances. A dash means absent.
 
 | Kind | What it is | classic | metro | mega | Rule in `place.js` |
 |---|---|---|---|---|---|
@@ -66,7 +68,7 @@ Coordinates are the stored seed 7 positions, rounded, as of this writing. `place
 | army_wall, army_motor, army_hq, army_log | sectors of an army base | - | 3 bases | 5 bases | derived from `city.baseSites` |
 | air_strip, air_west, air_east | sectors of an air base | - | 1 base | 2 bases | derived from `city.baseSites` |
 
-If no room is found, a landmark is silently left out. That is why the refinery and the raceway are absent on mega.
+If no room is found, a landmark is silently left out. Since the bake of 24 December 2026 every kind is present on all big maps.
 
 ### Placement
 `placeLandmarks(city)` returns the cached list, else the stored list when the stamp matches, else `computeLandmarks(city)`. Computing works like this:
@@ -153,10 +155,30 @@ Damage uses `Math.random()`, so it differs between runs and devices. Never feed 
 - `placeLandmarks(city)` -> `[{kind, x, y, z, yaw, r, clear: [[x, z, r]], ...}]`. Extra fields: `jib` (site), `len` (airfield), `shore` (funpier), `off`, `lay` and `base: true` (sectors). Treat it as read-only; it is cached per city object.
 - `militaryBases(city)` -> `[{kind: 'army' | 'airfield', name, x, y, z, yaw, r, gate: {x, z}, pads: [{x, z, yaw}], muster: [{x, z}], runway: {x0, z0, x1, z1} | null}]`. Large bases also have `w` and `d`. Used by `src/sim/theatre.js` (reinforcements) and `src/core/track.js` (map markers).
 - `landmarkBlocks(city)` -> `[{x, z, yaw, hw, hd, r, round}]`. Boxes have half sizes `hw` and `hd` in their own yaw; `r` is the bounding radius. When `round` is true it is a circle of radius `r`.
+- `keySites(city)` -> `[{kind, name, x, z, y, r, b, lm}]`, 12 on classic and 14 on the big maps. `kind` is a key of `SITE` in `src/shared/defense.js`; `b` is the building index or -1; `lm` lists the indices into `placeLandmarks(city)` that belong to the site (empty for buildings). Always present: capitol, spire, station, one uplink and every permanent base. Then port, power station and hospital, chosen for distance from all other sites, with second ones while the total stays at 14 or below. Because mega and capital have seven bases, they get one port, one power station and one hospital, and their field camps are **not** key sites. Classic has no hospitals, so two civic buildings take that role, and warehouses stand in for the second power station and port. Pure and cached; 8 to 15 ms the first time.
+- `landmarkBlocks` entries also carry `id` (index into `placeLandmarks`; for base parts the closest sector). `blockCells(city, block, f, grow)` is `blockedCells` for one block.
 - `blockedCells(city, f, grow = 1)` calls `f(maskIndex)` for each 4 m mask cell whose centre lies in a footprint grown by `grow` metres. Cells can repeat. Thin walls get at least 2.1 m so they cannot leak. `src/sim/nav.js` calls it with `grow` .5.
 - `LandmarkRenderer`: `create`, constructor `(ctx, city, caps)`, `onEvents(ev, n)`, `update(dt, alpha)`. For tests: `finish()`, `make(site)`, `L` (built landmarks), `todo`, `stats`, `nParts`, `ms`.
 - Read from outside: `city.mask`, `segs`, `roads`, `spots`, `objectives`, `buildings`, `props`, `baseSites`, `rural`; `ctx.fx`, `env`, `cityRenderer.props`, `slice`, `quality`, `tex`. `ctx.landmarksOnly` (array of kinds) limits what is built.
 - Event buffers are pooled: loop to `n` and copy the values you keep.
+
+### Landmark damage in the simulation
+`new LandmarkFall(city)` cuts every solid footprint into tiles of about 26 m. Each tile has the median hit points of the model parts standing on it (table `HP` in `fall.js`), and events cause the same damage as in the renderer, because both use `eventHits`. No random numbers. Building it takes 5 to 45 ms; 300 explosions cost about .15 ms, a blast wave at most 3 ms in one tick.
+
+Hook for the simulation (not wired by the city engineer; check `src/sim` for the current state):
+```
+// World constructor, after Nav exists
+this.landmarks = new LandmarkFall(city);
+// end of World.step(), when all events of the step are in the buffer
+this.landmarks.onEvents(this.ev.data, this.ev.n);          // the EventBuffer of the step
+const r = this.landmarks.tick(TICK, i => nav.b4[i >> 2] &= ~(3 << ((i & 3) * 2)));   // landmark cell -> open
+if (r) destruct.navDirty.push(r);                          // Nav.tick recomputes costs, water and buildings there
+```
+- `tick` calls the function once for every 4 m cell that no standing tile covers any more, and returns the changed rectangle in metres or null.
+- `health(i | [i, ...])` is 1 (intact) to 0 (flattened): use `health(site.lm)` for key sites with `b === -1`. Fences count a tenth of their area.
+- `fallen(i)` is true below .35. `ver` rises whenever something opens.
+- Call `onEvents` exactly once per step: the class keeps no memory of what it has seen.
+- The footprint radius .5 matches `blockedCells(..., .5)` in `nav.js`; change both together.
 
 ## 4. Tuning knobs
 
@@ -169,8 +191,8 @@ Damage uses `Math.random()`, so it differs between runs and devices. Never feed 
 | part table rows | constructor, `render.js` | 16 / 40 / 88 | 64 parts per row. If it is full, further landmarks fail with "part table full" |
 | explosion damage | `onEvents`, `render.js` | radius `1.2a + .5`, power `1.7a² + 7a` | how easily landmarks break |
 | chain explosions | `bang`, `m_base.js` | 9 per 3 s window, then thinned | higher looks wilder and costs CPU |
-| camp spacing | `metroSet`, `place.js` | 2300 m, at most 9 | mega only |
-| minor landmarks | `metroSet`, `place.js` | 34, spacing 850 m, same kind 3600 m | mega only |
+| camp spacing | `metroSet`, `place.js` | 2300 m, at most 9 | mega and capital |
+| minor landmarks | `metroSet`, `place.js` | 34, spacing 850 m, same kind 3600 m | mega and capital |
 
 Any change in `place.js` needs a re-bake.
 
@@ -181,6 +203,7 @@ Do this after any change to placement rules, and after a frozen city file change
 ```
 node src/landmarks/bake.mjs 7
 SKY_MAP=metro node src/landmarks/bake.mjs 7
+SKY_MAP=capital node src/landmarks/bake.mjs 7
 SKY_MAP=mega node src/landmarks/bake.mjs 7
 ```
 
@@ -192,7 +215,7 @@ It reads `assets/city-<map>-<seed>.bin` when present, otherwise generates the ci
 3. Return hooks. `H(chance, fireSize, {...})` in `m_metro.js` gives a sensible `hurt`.
 4. Register the kind in `MODELS` in `models.js`.
 5. Place it: a row in `T` (big maps), an entry in `MINOR` (repeatable on mega), or a rule of its own for classic.
-6. Add its footprint to `SOLID` in `bases.js`: `[x, z, halfX, halfZ]` for a box, `[x, z, r]` for a circle, or a function of the site if it scales.
+6. Add its footprint to `SOLID` in `bases.js`, and one `[hit points, height]` per solid to `HP` in `fall.js`: `[x, z, halfX, halfZ]` for a box, `[x, z, r]` for a circle, or a function of the site if it scales.
 7. Check that the part table still has room, re-bake, run the checks in section 8 and look at screenshots, intact and wrecked.
 
 ### Move a landmark
@@ -204,14 +227,7 @@ Change its x, z in `T`, or its rule in `place.js`, then re-bake. For a one-off n
 - Names come from `names` and `CAMPS` in `bases.js`, or from `name` on the base site.
 
 ### Unblock navigation when a landmark is destroyed
-Not implemented. In `src/sim/nav.js`, `b4` value 3 means "landmark, never opens" and `updRect` skips such cells. A suggested design:
-
-1. Give the simulation its own hit points per landmark. Do not use the renderer's state: it is random, and it is missing for sites that are not built yet.
-2. Add an owner index to each block in `landmarkBlocks`, so that blocks can be grouped by landmark.
-3. Where the simulation applies damage (`explode`, `beam` and `startWave` in `src/structures/destruct.js`), subtract hit points from landmarks in reach. Skip foundations that stay solid.
-4. When a landmark dies, clear its cells in `b4` from 3 to 0, but keep a cell when another living landmark also covers it. `updRect` then fills in water and buildings.
-5. Push the rectangle `[x0, z0, x1, z1]` in metres to `destruct.navDirty`. `Nav.tick` recomputes costs from it and raises `ver`.
-6. To keep picture and simulation in step, emit an event that the renderer answers by collapsing the same landmark.
+Use `LandmarkFall`, see section 3. In `src/sim/nav.js`, `b4` value 3 means "landmark" and `updRect` skips such cells, so the hook has to clear them first. Do not use the renderer's state for this: it is random, and it is missing for sites that are not built yet.
 
 ## 6. Invariants and traps
 - **Detail closures run later.** Code in `k.lod(MID or N, ...)` must not create parts, and must not read a `let` that changes afterwards: copy it into a `const` first. The pagoda once had all its roof ornaments at the top for this reason. A colour set inside such a closure does not carry over to the code after it.
@@ -257,7 +273,7 @@ console.log('bases', militaryBases(c).length, 'blocked points', bad);
 X
 ```
 
-Good result: nothing missing from the stored list and 0 blocked points. Current counts are 17 landmarks and 2 bases (classic), 44 and 4 (metro), 93 and 14 (mega). The landmark counts include base sectors.
+Good result: nothing missing from the stored list and 0 blocked points. Current counts are 17 landmarks and 2 bases (classic), 43 and 4 (metro), 83 and 14 (capital), 91 and 14 (mega). `test/a_bases.mjs` checks the base grounds of a baked city. The landmark counts include base sectors.
 
 Screenshots, one browser at a time:
 
@@ -275,10 +291,8 @@ node tools/shot.mjs test/h_land.js shots/land --at 0,3,8 --size 900x560 --timeou
 In the full game with `test=1`, the renderer can be found through `window.G.parts`.
 
 ## 9. Known gaps
-- **Navigation never reopens.** The simulation treats landmark footprints as blocked for the whole game, even when the model is rubble (recipe in section 5).
-- **Weapons ignore landmarks in the simulation.** Footprints only block navigation; no hit points or cover exist for them there.
-- **Streets inside base grounds.** On the frozen maps, some streets run through base sites: the metro air base (430 mask cells), and on mega both air bases (261 and 195) and the army base at 4180,-4780 (621). Base models stand on those streets there. The cause is in the city generator, and fixing it needs the cities to be regenerated.
-- **Mega has no refinery and no raceway,** because no site was found for them.
+- **Simulation and picture are close, not equal.** Tiles use median hit points and ignore toppling and chain explosions, so a landmark can look worse than its `health`. Its cells open only when the simulation says so.
+- **Weapons ignore landmarks as cover.** Footprints block navigation only.
 - **Rural trees:** on mega about 65 trees lie within the site radius of the cooling towers, although outside their solid footprints.
 - **Not checked by eye:** most of the big-map landmarks and the air base have not been viewed in their wrecked state, and most mega sites have not been viewed at all.
 - **Dock cranes** may clip the funnels of the cruise ship.

@@ -14,7 +14,7 @@ function find(city) {
   const add = (kind, name, x, z, y, r, b, lm) => { let n = name, k = 2; while (names.has(n)) n = name + ' ' + k++; names.add(n); out.push({ kind, name: n, x, z, y, r, b, lm }); };
   const building = (kind, name, b) => add(kind, name, B.x[b], B.z[b], B.y[b], Math.hypot(B.nx[b], B.nz[b]) * 3.5, b, []);
   // district name of a place = that of the closest building in a named district
-  const area = (x, z) => { let m = 1e18, d = 0; for (let i = 0; i < B.count; i++) { if (B.district[i] === HINTERLAND) continue; const a = B.x[i] - x, c = B.z[i] - z, q = a * a + c * c; if (q < m) { m = q; d = B.district[i]; } } return city.districts[d]; };
+  const step = 1 + (B.count / 12000 | 0), area = (x, z) => { let m = 1e18, d = 0; for (let i = 0; i < B.count; i += step) { if (B.district[i] === HINTERLAND) continue; const a = B.x[i] - x, c = B.z[i] - z, q = a * a + c * c; if (q < m) { m = q; d = B.district[i]; } } return city.districts[d]; };
   // the first building of a set piece style is the real one
   for (const [kind, st, name] of [['capitol', STYLE.LM_CAPITOL, 'The Capitol'], ['spire', STYLE.LM_SPIRE, 'Zenith Spire'], ['station', STYLE.LM_STATION, 'Grand Union Station']]) { const b = B.style.indexOf(st); if (b >= 0) building(kind, name, b); }
   // permanent bases. The field camps of the Megacity are staging areas, not key sites: they carry no `w` there

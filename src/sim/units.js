@@ -80,7 +80,7 @@ export class Units {
   wave(x, z, maxR, dur, strength = 1) { this.world.combat?.theatre.waveBase(x, z, maxR, dur, strength); this.waves.push({ x, z, maxR, dur, s: strength, t: 0, r: 0 }); }
   tickWaves(dt) { for (let w = this.waves.length - 1; w >= 0; w--) { const W = this.waves[w]; W.t += dt; const r1 = blastRadius(W.t, W.maxR, W.dur), r0 = W.r; W.r = r1; const a = r0 * r0, b = r1 * r1, st = this.st, X = this.x, Y = this.y, Z = this.z;
       for (let i = 0; i < this.N; i++) { if (st[i] !== 1) continue; const dx = X[i] - W.x, dz = Z[i] - W.z, d2 = dx * dx + dz * dz; if (d2 > b || d2 < a) continue; const d = Math.sqrt(d2) + .1, u = d / W.maxR, air = IS_AIR[this.kind[i]]; let p = W.s * (1.25 - u * .75);
-        if (air) { const hgt = 420 * (1 - u) + 60; if (Y[i] > hgt) continue; p *= .8; } else if (this.kind[i] === K.A_WALKER) p *= .7; if (rnd() < p) { const v = 45 * (1.1 - u) + 8; this.kill(i, dx / d * v, 8 + rnd() * 22 * (1.2 - u), dz / d * v); } else this.hurtT[i] = 3; }
+        if (air) { const hgt = 420 * (1 - u) + 60; if (Y[i] > hgt) continue; p *= .8; } else if (this.kind[i] === K.A_WALKER) p *= .7; if (rnd() < p) { const v = 45 * (1.1 - u) + 8; this.kill(i, dx / d * v, 8 + rnd() * 22 * (1.2 - u), dz / d * v); } else { this.hurtT[i] = 3; if (!air) this.stun[i] = 1 + rnd() * 2; } }
       const hr = W.maxR + 300; for (let j = 0; j < HN * HN; j++) { const dx = (j % HN) * HC - HALF + 32 - W.x, dz = ((j / HN) | 0) * HC - HALF + 32 - W.z; if (dx * dx + dz * dz < hr * hr) this.heat[j] = Math.max(this.heat[j], 8); }
       if (W.t >= W.dur) { this.waves[w] = this.waves[this.waves.length - 1]; this.waves.pop(); } } }
 }
