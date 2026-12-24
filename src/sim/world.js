@@ -2,8 +2,9 @@
 import { STRIDE, TICK, MAX_SHIPS, SHIP_STRIDE, MAX_HEAVY, HEAVY_STRIDE, EV, EV_STRIDE, scaledCaps, slotRanges, KIND_COUNT } from '../shared/const.js';
 import { EventBuffer } from '../shared/emit.js'; import { applyCrater } from '../shared/cityutil.js'; import { unpack } from '../shared/pack.js'; import { mulberry } from '../shared/rng.js';
 import { generateCity } from '../city/gen.js'; import { Destruct } from '../structures/destruct.js'; import { Combat } from './combat.js'; import { Ships } from './ships.js'; import { Heavy } from '../heavy/sim.js'; import { Director } from './director.js';
+const tryUnpack = b => { try { return unpack(new Uint8Array(b)); } catch (e) { console.warn('city file unreadable, generating instead: ' + e.message); return null; } };
 export class World {
-  constructor(o) { this.opt = o; this.q = o.units ?? 1; this.rng = mulberry((o.seed ?? 7) * 7919 + 13); this.city = o.city || (o.bin ? unpack(new Uint8Array(o.bin)) : generateCity(o.seed ?? 7)); o.bin = null;
+  constructor(o) { this.opt = o; this.q = o.units ?? 1; this.rng = mulberry((o.seed ?? 7) * 7919 + 13); this.city = o.city || (o.bin && tryUnpack(o.bin)) || generateCity(o.seed ?? 7); o.bin = null;
     this.caps = scaledCaps(this.q); this.off = slotRanges(this.caps); this.total = this.off[KIND_COUNT]; this.U = new Float32Array(this.total * STRIDE); this.ships = new Float32Array(MAX_SHIPS * SHIP_STRIDE);
     this.cq = []; this.ops = null; this.opsNew = false; this.heavy = new Float32Array(MAX_HEAVY * HEAVY_STRIDE); this.events = new EventBuffer(); this.emit = this.events.emit.bind(this.events); this.time = 0; this.tickNo = 0; this.stats = { humans: 0, aliens: 0, air: 0, ground: 0, humanLost: 0, alienLost: 0, civ: 0, razed: 0, cellsDead: 0, ms: 0 };
     this.destruct = new Destruct(this); this.combat = new Combat(this); this.shipCtl = new Ships(this); this.heavyCtl = new Heavy(this); this.director = new Director(this); }

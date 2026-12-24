@@ -1,0 +1,1 @@
+import { World } from '../src/sim/world.js'; const w = new World({ seed: 7, units: .1, bin: new TextEncoder().encode('not a city at all').buffer }); w.step(); console.log(w.city.buildings.count > 5000 ? 'PASS' : 'FAIL', w.city.buildings.count);
