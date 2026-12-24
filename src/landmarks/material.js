@@ -8,6 +8,7 @@ const VERT = `int pi_=int(aUP.z+.5); ivec2 pc=ivec2((pi_%${PW})*5,pi_/${PW}); ve
 const FPARS = `
 float lin(float d,float w,float fw){ return clamp((w*.5-abs(d))/fw+.5,0.,1.)*min(1.,w/fw); }
 vec3 bumpN(vec3 N,vec3 P,float h,float k){ vec3 dx=dFdx(P),dy=dFdy(P); vec3 r1=cross(dy,N),r2=cross(N,dx); float det=dot(dx,r1); vec3 g=sign(det)*(dFdx(h)*r1+dFdy(h)*r2); return normalize(abs(det)*N-k*g); }
+float crack(vec2 p){ vec2 i=floor(p),f=fract(p); float a=9.,b=9.; for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 o=vec2(x,y); vec2 q=o+vec2(hash21(i+o),hash21(i+o+17.))-f; float d=dot(q,q); if(d<a){ b=a; a=d; } else b=min(b,d); } return sqrt(b)-sqrt(a); }
 vec3 hsv(float h,float s,float v){ return v*mix(vec3(1.),clamp(abs(fract(h+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.),s); }
 // blocks: returns (joint mask, id hash, height)
 vec3 courses(vec2 u,vec2 b,float j,float fw){ float r=floor(u.y/b.y); vec2 q=vec2(u.x/b.x+.5*mod(r,2.),u.y/b.y); vec2 f=(fract(q)-.5)*b, e=b*.5-abs(f); float fade=smoothstep(b.y*.6,b.y*.12,fw); float d=min(e.x,e.y); float m=1.-smoothstep(j*.4,j+fw*.7,d); return vec3(m*fade,mix(.5,hash21(floor(q)+3.7),fade),smoothstep(0.,j*2.2,d)*fade); }
@@ -62,8 +63,8 @@ const SURF = `int id=int(vC.a+.5); vec3 a=vC.rgb; float gl=vX.y; vec2 u=vU.xy; v
  if(hk>0.&&D<420.) s.normal=bumpN(s.normal,wpos,h*hk*smoothstep(420.,120.,D),1.);
  // damage: soot from fire, cracks and exposed dust on broken masonry
  if(burn>0.){ if(vH.w<900.) burn*=smoothstep(1.,.35,length(vL-vH.xyz)/max(vH.w,.1)+(bn-.5)*.5); float n=noise2(u*.8+sd*9.)*.6+noise2(u*2.7)*.4; float k=clamp(burn*1.5-n*.8,0.,1.); a=mix(a,vec3(.018,.016,.015),k*.93); s.rough=mix(s.rough,.95,k); s.metal*=1.-k; em*=1.-k; em+=vec3(3.2,.6,.07)*heat*smoothstep(.35,.9,burn)*smoothstep(.6,.86,noise2(u*1.7+sd*3.)*.7+n*.35)*(.6+.4*sin(uTime*2.+n*20.)); }
- if(brk>.5&&(id==1||id==2||id==3||id==26)){ float c=min(abs(noise2(u*.45+sd*11.)-.5),abs(noise2(u*.9+sd*23.)-.5)); a*=1.-.6*smoothstep(.03,.0,c); a=mix(a,vec3(.42,.38,.33),smoothstep(.5,.75,noise2(u*.7+5.))*.4*(up*.6+.4)); }
- s.albedo=a; s.emissive+=em; s.ao=s.normal.y<-.5?.6:1.; s.scorch=brk>.5?.35:.8;`;
+ if(brk>.5&&(id==1||id==2||id==3||id==26)){ vec2 cu=u+(vec2(noise2(u*1.7),noise2(u*1.7+9.))-.5)*.5; float c=crack(cu*.28+sd*11.); a*=1.-.65*smoothstep(.028+fw*.4,.0,c)*step(.42,noise2(u*.23+sd*7.))*smoothstep(1.2,.2,fw); a=mix(a,vec3(.42,.38,.33),smoothstep(.5,.75,noise2(u*.7+5.))*.4*(up*.6+.4)); }
+ s.albedo=a; s.emissive+=em; s.ao=s.normal.y<-.5?.6:1.; s.scorch=(brk>.5?.35:.8)*(.15+.85*smoothstep(.2,.7,s.normal.y))*smoothstep(7.,2.,vL.y);`;
 export function landmarkMaterials(ctx, tex) { const uniforms = { uParts: { value: tex } }, base = { env: ctx.env, attributes: 'in vec4 aCol,aFx; in vec3 aUP;', varyings: 'vec4 vC; vec4 vX; vec3 vU; flat vec4 vS; flat vec4 vH; vec3 vL;', vertexPars: PARS, vertex: VERT, fragmentPars: FPARS, uniforms };
   const solid = ctx.makeWorldMaterial({ ...base, name: 'landmark', surface: SURF, depthDiscard: `int id=int(vC.a+.5); if(id==22){ vec2 f=fract(vU.xy); float w=max(vX.z,.05)*1.3+.03; float d=min(abs(f.x-f.y),abs(f.x+f.y-1.)); if(d>w*.5) discard; }` });
   const glass = ctx.makeWorldMaterial({ ...base, name: 'landmark-glass', side: THREE.DoubleSide, scorch: false, surface: `vec3 V=normalize(uCam-wpos); vec2 q=vU.xy/1.6; vec3 j=vec3(hash21(floor(q)),hash21(floor(q)+5.),hash21(floor(q)+9.))-.5; s.normal=normalize(s.normal+j*.07); float f=pow(1.-abs(dot(V,s.normal)),3.); s.albedo=vC.rgb*.3; s.rough=.04; float dirt=noise2(vU.xy*.7)*.5+noise2(vU.xy*3.)*.2; s.alpha=clamp(.13+f*.6+dirt*.1,0.,.9); s.emissive=vec3(1.,.7,.35)*uNight*.10*vS.x; if(vS.w>.5&&hash21(floor(q)+floor(vU.z))>.3) discard; if(vS.y>0.&&hash21(floor(q)+3.)<vS.y*1.2) discard;` });
