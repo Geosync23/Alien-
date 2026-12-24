@@ -1,11 +1,14 @@
 // Big static merged meshes, drawn by area: every chunk shares the vertex buffers and owns only an index, so three's frustum culling works for the camera and for each shadow cascade.
 // opts: cell (m), key(tri, a) -> chunk key (default: grid cell), fine = shortest triangle edge that counts as detail (detail goes last in the index and is cut beyond fineD), hide(key) -> max distance, whole = { index, y }: one mesh with a coarse index once the camera is that high
 import * as THREE from 'three';
+// static geometry: free the arrays once they are on the GPU (bounds must be known by then)
+const drop = function () { this.array = new this.array.constructor(0); };
+export const dropArrays = g => { if (!g.boundingSphere) g.computeBoundingSphere(); for (const k in g.attributes) g.attributes[k].onUpload(drop); g.index?.onUpload(drop); return g; };
 export class Chunks {
   constructor(scene, geo, mat, { cell = 2048, key, fine = 0, fineD = 1200, hide, whole, cast, castShadow, grow = 40 }) { const P = geo.attributes.position.array, I = geo.index.array, M = new Map(); this.list = []; this.fineD = fineD;
     for (let t = 0; t < I.length; t += 3) { const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3, k = key ? key(t / 3, I[t]) : Math.floor(P[a] / cell) + ':' + Math.floor(P[a + 2] / cell); let e = M.get(k); if (!e) M.set(k, e = { big: [], small: [] }); let f = 0; if (fine) { const d = (p, q) => Math.hypot(P[p] - P[q], P[p + 1] - P[q + 1], P[p + 2] - P[q + 2]); f = Math.min(d(a, b), d(b, c), d(c, a)) < fine; } (f ? e.small : e.big).push(I[t], I[t + 1], I[t + 2]); }
     const mk = (ix, box) => { const g = new THREE.BufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(new THREE.BufferAttribute(ix instanceof Uint32Array ? ix : new Uint32Array(ix), 1)); g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; scene.add(m); if (castShadow) castShadow(m, !!cast); return m; }, v = new THREE.Vector3(), all = new THREE.Box3();
     for (const [k, e] of M) { const ix = new Uint32Array(e.big.length + e.small.length); ix.set(e.big); ix.set(e.small, e.big.length); const box = new THREE.Box3(); for (let i = 0; i < ix.length; i++) box.expandByPoint(v.fromArray(P, ix[i] * 3)); box.expandByScalar(grow); box.min.y -= 60; all.union(box); this.list.push({ m: mk(ix, box), n: ix.length, nb: e.big.length, box, far: hide ? hide(k) : 1e9 }); }
-    this.whole = null; if (whole) { this.whole = mk(whole.index, all); this.whole.visible = false; this.wy = whole.y; } }
+    this.whole = null; if (whole) { this.whole = mk(whole.index, all); this.whole.visible = false; this.wy = whole.y; } for (const m of [...this.list.map(c => c.m), this.whole]) if (m) dropArrays(m.geometry); }
   update(p) { const w = this.whole && p.y > this.wy * (this.whole.visible ? .94 : 1); if (this.whole) this.whole.visible = w; for (const c of this.list) { const d = w ? 1e9 : c.box.distanceToPoint(p); c.m.visible = !w && d < c.far; c.m.geometry.setDrawRange(0, d > this.fineD ? c.nb : c.n); if (!c.nb && d > this.fineD) c.m.visible = false; } }
 }
