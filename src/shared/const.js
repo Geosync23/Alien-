@@ -52,11 +52,13 @@ export const EV = {
   CALLOUT:16,    // UI message; x = message id (see MSG), y,z = params
   SPLASH:17,     // water impact: a = size
   DUST:18,       // dust burst / rolling dust: a = radius, b = strength
+  HEAVY:40,      // heavy ordnance in flight (drawn by HeavyRenderer): x,y,z start; a,b,c end; d = HSHOT kind (heavy/layout.js); e = flight time s; f = apex/loft height m; g = launcher heavy slot
 };
 export const SHOT = { MG:0, CANNON_JET:1, TANK_SHELL:2, AA:3, RIFLE:4, A_BOLT:5 /*alien fighter green bolt*/, A_RIFLE:6, A_HEAVY:7 /*walker/hover plasma*/, A_RAY:8 /*instant sustained-looking ray (walker/gunship)*/, SHIP_TURRET:9 };
 export const EXPL = { GENERIC:0, FUEL:1 /*fireball + black smoke: jets, cars*/, ALIEN:2 /*green/cyan plasma*/, SHELL:3 /*dirt + flash*/, AIRBURST:4 /*flak*/, COLLAPSE:5 /*mostly dust*/, HUGE:6 };
 export const CAUSE = { BLAST:0, IMPACT:1, UNSUPPORTED:2, BEAM:3, WAVE:4 };
-export const MSG = { SHIP_ARRIVE:0, BEAM_CHARGE:1, BEAM_FIRE:2, FIGHTERS:3, JETS:4, ARMOR:5, TROOPS:6, ORBITAL:7, ALIEN_GROUND:8, SHIP_DOWN:9, HELIS:10, SHIP_SHIELD_DOWN:11, HUMANS_WIN:12, ALIENS_WIN:13 };
+export const MSG = { SHIP_ARRIVE:0, BEAM_CHARGE:1, BEAM_FIRE:2, FIGHTERS:3, JETS:4, ARMOR:5, TROOPS:6, ORBITAL:7, ALIEN_GROUND:8, SHIP_DOWN:9, HELIS:10, SHIP_SHIELD_DOWN:11, HUMANS_WIN:12, ALIENS_WIN:13,
+  COLOSSUS:20, COLOSSUS_DOWN:21, BOMBERS:22, FLEET:23, ARTILLERY:24, WARSHIP_SUNK:25, BOMBER_DOWN:26 };
 export function blastRadius(t, maxR, dur) { const u = Math.min(1, Math.max(0, t / dur)); return maxR * (1 - Math.pow(1 - u, 1.7)); }
 
 // ---------- city enums ----------

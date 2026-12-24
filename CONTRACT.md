@@ -67,3 +67,10 @@ Pure sim code: test with plain node scripts and measure ms. Prefix your test pag
 | G Presentation | audio/*, core/cinema.js, core/camera.js, ui.js, index.html |
 | H Landmarks | landmarks/* (`LandmarkRenderer`, optional pure `landmarks/place.js`) |
 | R Reviewer | reads everything, edits nothing in src |
+
+## City extras (worker A, additive)
+- `segs.pitch` > 0 = deck rises toward local +z (THREE rotation.x = -pitch, order YXZ). `segs.y` = deck top at the span centre.
+- Hard shores: the band between quay wall and embankment road is `M.DECK` with `deckY` (real terrain drops to the bed there). ALWAYS use surfaceHeight(), not groundHeight(), for feet/wheels/props.
+- `city.spots` [{kind:'plaza'|'park'|'dock'|'pier'|'waterfront', x,z,y, r = clear radius, rot?, reserved}]: open sites for landmarks. `reserved:true` ones (1 pier, 3 docks r 50-80, ~5 plazas) are kept free of props and buildings. `city.fleetZone {x,z,w,h}` open water in the bay (480x560, bed down to -26), kept clear of boats.
+- `city.bridges` [{type 0 stone/1 arch/2 suspension, hw, len, pts:[x,y,z...] deck centreline, segs:[ids], name}]; `city.transit` {rail:[{segs,names,at}], highway:{pts,segs}}; `city.quays` [Float32Array x,z, inland normal nx,nz, top y ...]; `city.paths` park paths; `city.look` ground look raster (LOOK in city/props.js).
+- `CityRenderer.props`: `explode(x,y,z,r)`, `crush(x,z,r)`; `CityRenderer.ground.u.uH` = live terrain height texture (RG32F 513²: height, crater delta) with HEIGHT_GLSL (`groundH(xz)`) in city/glsl.js.

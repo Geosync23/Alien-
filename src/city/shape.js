@@ -27,10 +27,11 @@ export function lakeDist(x, z) { const ax = (x - LAKE.x) / LAKE.rx, az = (z - LA
 export function pierDist(x, z) { let m = -1e9; for (const p of PIERS) { const dx = Math.abs(x - p.x) - p.hx, dz = Math.abs(z - p.z) - p.hz; const d = -(Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) + Math.min(Math.max(dx, dz), 0)); if (d > m) m = d; } const i = ISLET.r - Math.hypot(x - ISLET.x, z - ISLET.z) * (1 + .12 * Math.sin(3 * Math.atan2(z - ISLET.z, x - ISLET.x))); return Math.max(m, i); }
 export const SITES = { spire: { x: 30, z: -60, r: 58 }, capitol: { x: -1010, z: -62, r: 135 }, stadium: { x: 1505, z: -640, r: 150 }, station: { x: 285, z: -640, r: 98 }, cathedral: { x: 846, z: -275, r: 50 } };
 export const QW = 9; // hard shores: terrain drops to the bed this far behind the quay wall; the promenade cap (DECK) spans the gap
+export const FLEET = { x: 420, z: 1745, w: 480, h: 560 }; // kept clear: open deep water in the bay
 const g2 = (x, z, cx, cz, s) => Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (s * s));
 // natural terrain, before road grading. wd = distance to any water
 export function baseHeight(x, z, wd, seed = 7) {
-  const soft = isBeach(x, z) || Math.hypot(x - ISLET.x, z - ISLET.z) < 220 || Math.hypot(x - LAKE.x, z - LAKE.z) < 420; if (wd < (soft ? 0 : QW)) { wd = Math.min(wd, 0); const b = Math.hypot(x - LAKE.x, z - LAKE.z) < 260 ? 1 : Math.max(z > 1200 ? sstep(-880, -1060, x) : 0, sstep(320, 150, Math.hypot(x - ISLET.x, z - ISLET.z))); return lerp(Math.max(-11, -4.5 + wd * .05), Math.max(-11, wd * .07 - .1), b); }
+  const soft = isBeach(x, z) || Math.hypot(x - ISLET.x, z - ISLET.z) < 220 || Math.hypot(x - LAKE.x, z - LAKE.z) < 420; if (wd < (soft ? 0 : QW)) { wd = Math.min(wd, 0); const b = Math.hypot(x - LAKE.x, z - LAKE.z) < 260 ? 1 : Math.max(z > 1200 ? sstep(-880, -1060, x) : 0, sstep(320, 150, Math.hypot(x - ISLET.x, z - ISLET.z))); return lerp(Math.max(-26, -4.5 + wd * .13), Math.max(-14, wd * .07 - .1), b); }
   const hill = sstep(1180, 120, Math.hypot(x + 1530, (z + 1480))); const f = fbm(x * .0021 + seed, z * .0021, 4), f2 = fbm(x * .0055 + 5, z * .0055 + seed, 3);
   let h = 3 + 15 * f + 10 * g2(x, z, 20, -60, 420) + 30 * g2(x, z, -830, 400, 300) + 13 * g2(x, z, -1010, -62, 260) + 34 * sstep(900, 100, Math.hypot(x - 1950, z + 1850)) + 14 * g2(x, z, 1750, 200, 450) + 118 * hill * (.62 + .8 * f2);
   h *= lerp(1, .15, sstep(700, 1000, z) * sstep(250, 550, x)); if (Math.hypot(x - ISLET.x, z - ISLET.z) < 220) return 1.2 + 8 * sstep(0, 60, wd);
