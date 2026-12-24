@@ -469,9 +469,11 @@ This does not exist yet. The structure allows it, and the following is a suggest
 - **Battle slot numbers are reused, ids are not.** Groups store both `bt` and `bid` for that reason.
 
 
+**Rehearsal exception:** `main.js` passes `rehearse: false` on touch devices that do not report `deviceMemory` (iPhones) when the map is Capital or Megacity, because the practice battle needs about 100 MB while the page is loading.
+
 ## 7. Performance
 **Compiled code and long ticks (release 4).** Most spikes were not extra work. The browser compiles the hot functions for the branches and object layouts it has seen, and throws the result away when a new one appears; that happened 398 times in the first 2000 ticks of a mega battle. Two measures, neither changes a result (same unit hash for the same seed with a frozen clock):
-- `rehearse.js`: after sending `ready`, the worker fights a small throwaway battle (seed 3, 15 % units, 1200 ticks, scripted so that every weapon and craft appears), one step per message round; ticks and commands go first. It has its own `World` and copies of `terrain.h` and `mask.kind`, the only city arrays a battle changes, and swaps the state of the shared generator in `units.js` around every step. It needs about 100 MB until it ends and is skipped when `navigator.deviceMemory` is below 4. **A new weapon or craft belongs in its `SCRIPT`.**
+- `rehearse.js`: after sending `ready`, the worker fights a small throwaway battle (seed 3, 15 % units, 1200 ticks, scripted so that every weapon and craft appears), one step per message round, resting as long as each step took; ticks and commands go first, and the first command other than `setup`, `place` or `clearPlace` ends it. It has its own `World` and copies of `terrain.h` and `mask.kind`, the only city arrays a battle changes, and swaps the state of the shared generator in `units.js` around every step. It needs about 100 MB until it ends and is skipped when `navigator.deviceMemory` is below 4. **A new weapon or craft belongs in its `SCRIPT`.**
 - `shared/shape.js`, `doubles(this, ...)`: declare every field in the constructor, decimals through `doubles`. A field added in mid-battle invalidates all code that touches the object.
 Any new random generator or module-level state in the simulation must be swapped in `rehearse.js` too, or the rehearsal changes the battle.
 

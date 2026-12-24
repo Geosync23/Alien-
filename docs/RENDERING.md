@@ -218,7 +218,7 @@ Transparent effects use a plain `ShaderMaterial` and include `FOG_GLSL`, which g
 ## 4. Tuning knobs
 
 ### Quality tiers (`QUALITY` in `env.js`)
-`min` and `vlow` share the low tier and add: `lite` 2 and 1 (define `LITE` in every world material: two noise octaves, reflections without clouds and skyline, one shadow tap, two instead of four steps for distant sun shadow, one detail read; 2 also drops detail bumps), `dpr` 0.85 and 1.0 with `out` 1.2 and 1.3 (canvas finer than the picture; the final pass upscales with clean edges; `env.pxK` is the ratio, use it when converting canvas pixels to picture pixels), shadow maps 768 and 1024 refreshed 2 and 1 frames later, lights 2 and 3, a coarser nuke cloud, `lod` 0.5 and 0.72. `soft` and `dyn` exist on every tier.
+`min` and `vlow` share the low tier and add: `lite` 2 and 1 (define `LITE` in every world material: two noise octaves, reflections without clouds and skyline, one shadow tap, two instead of four steps for distant sun shadow, one detail read; 2 also drops detail bumps), `dpr` 0.8 and 0.95 with `out` 1.0 and 1.1 (canvas finer than the picture; the final pass upscales with clean edges; `env.pxK` is the ratio, use it when converting canvas pixels to picture pixels), shadow maps 768 and 1024 refreshed 2 and 1 frames later, lights 2 and 3, a coarser nuke cloud, light shafts in 10 steps instead of 18, one bloom level less on `min`, `lod` 0.5 and 0.72. `soft` and `dyn` exist on every tier.
 
 | Field | low | med | high | ultra | Effect |
 |---|---|---|---|---|---|

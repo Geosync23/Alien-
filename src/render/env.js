@@ -7,8 +7,8 @@ import { noiseTexture } from './noise.js';
 export const PRESETS_ORDER = ['min', 'vlow', 'low', 'med', 'high', 'ultra'];
 export const ARMY = { small: .25, standard: .4, large: .65, huge: 1, extreme: 1.5 };
 export const QUALITY = {
-  min:   { name: 'low',   lite: 2, soft: 5, dyn: .85, units: .4, dpr: .85, out: 1.2, shadow: 768,  lights: 2, particles: 6000,  debris: 700,  props: .25, bloom: true, msaa: 0, lod: .5 },
-  vlow:  { name: 'low',   lite: 1, soft: 8, dyn: .8, units: .4, dpr: 1, out: 1.3, shadow: 1024, lights: 3, particles: 9000,  debris: 1000, props: .35, bloom: true, msaa: 0, lod: .72 },
+  min:   { name: 'low',   lite: 2, soft: 5, dyn: .85, units: .4, dpr: .8, out: 1,  shadow: 768,  lights: 2, particles: 6000,  debris: 700,  props: .25, bloom: true, msaa: 0, lod: .5 },
+  vlow:  { name: 'low',   lite: 1, soft: 8, dyn: .8, units: .4, dpr: .95, out: 1.1, shadow: 1024, lights: 3, particles: 9000,  debris: 1000, props: .35, bloom: true, msaa: 0, lod: .72 },
   low:   { name: 'low',   soft: 12, units: .4, dpr: 1.15,  shadow: 1024, lights: 4, particles: 12000, debris: 1500, props: .45, bloom: true, msaa: 0 },
   med:   { name: 'med',   units: .65, dpr: 1.7, shadow: 2048, lights: 6, particles: 24000, debris: 3000, props: .75, bloom: true, msaa: 0 },
   high:  { name: 'high',  units: 1.,  dpr: 1.6,  shadow: 2048, lights: 8, particles: 48000, debris: 6000, props: 1, bloom: true, msaa: 4 },
@@ -42,7 +42,7 @@ export function createEnv(quality) {
     uLightN: { value: 0 }, uLightMap: { value: white }, uLightMapXf: { value: new THREE.Vector4(0, 0, 1, 0) }, // centre xz, 1/width, on
     uPix: { value: .001 },                                                 // world size of a pixel per metre of distance
     uFx: { value: new THREE.Vector4(1, 1, 0, 0) },                         // x glossy skyline/cloud reflections, y soft shadow filter: governor switches
-    uPart: { value: 0 }, /* 0 all particles, 1 only smoke, 2 only sparks and flashes: see softfx.js */
+    uPart: { value: 0 }, /* 0 all particles, 1 only smoke, 2 only sparks and flashes, 3 and 4 the same with flames counted as sparks: see softfx.js */
     uWave: { value: new THREE.Vector4(0, 0, -1, 0) }, // blast front: x, z, radius(-1 none), intensity
   };
   const env = { u, quality, white, _l: [],

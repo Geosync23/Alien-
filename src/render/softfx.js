@@ -3,7 +3,8 @@
    One heavy frame:  1 opaque world into main (depth kept)  2 half-size target: depth reduced from main, then smoke with real depth testing
                      3 composite over main, choosing the half-size texels that lie at the pixel's own depth, so building edges stay sharp  4 thin effects into main
    Light frames keep the old single pass: the extra passes only pay when smoke is several layers deep. fx.fill (fx.js) estimates the layers.
-   A mesh takes part through its material name (SOFT, FINE). Both kinds in one mesh ('fx-puffs'): the uniform uPart draws only smoke (1) or only sparks and flashes (2). */
+   A mesh takes part through its material name (SOFT, FINE). Both kinds in one mesh ('fx-puffs'): the uniform uPart draws only smoke (1) or only sparks and flashes (2).
+   At a third of the size (3 and 4) small flames would turn into blocks, so 'fx-fires' draws its flames at full size too. */
 import * as THREE from 'three';
 const SOFT = /^fx-(wave|nuke|puffs|fires|pillars)$/, FINE = /^(fx-(puffs|trails|shots|shell|beam)|heavy-trails)$/;
 const VS = `void main(){ gl_Position=vec4(position.xy,0.,1.); }`;
@@ -34,7 +35,7 @@ void main(){ vec2 p=gl_FragCoord.xy*ik; vec4 c=texture(t,min(p,lim+.5)*px); if(c
   end(scene, camera, part, bias) { const r = this.r, gl = r.getContext(), L = this.list, F = this.fake.children, m = this.main, vw = m.viewport.z, vh = m.viewport.w; if (!this.ready) this._views(); for (const o of L) o.visible = true;
     const k = this.k, w = Math.ceil(vw / k), h = Math.ceil(vh / k), rt = this.rt; rt.viewport.set(0, 0, w, h); rt.scissor.set(0, 0, w, h); const R = this.reduce.uniforms, C = this.comp.uniforms; R.k.value = k; C.ik.value = 1 / k; R.d.value = m.depthTexture; R.lim.value.set(vw - 1, vh - 1);
     r.getClearColor(this.mc[0]); this.mc[1] = r.getClearAlpha(); r.setClearColor(0, 0); r.setRenderTarget(rt); r.clear(); r.setClearColor(this.mc[0], this.mc[1]); this.quad.material = this.reduce; r.render(this.qs, this.cam);
-    F.length = 0; for (const o of L) if (SOFT.test(o.material.name)) F.push(o); part.value = 1; if (bias) bias.value = k > 2 ? -.9 : -.7; /* keep the billows as crisp as at full size */ if (F.length) r.render(this.fake, camera); if (bias) bias.value = 0;
+    F.length = 0; for (const o of L) if (SOFT.test(o.material.name)) F.push(o); part.value = k > 2 ? 3 : 1; if (bias) bias.value = k > 2 ? -.9 : -.7; /* keep the billows as crisp as at full size */ if (F.length) r.render(this.fake, camera); if (bias) bias.value = 0;
     for (const q of this.views) { q.rt.viewport.copy(m.viewport); q.rt.scissor.copy(m.scissor); } C.t.value = rt.texture; C.s.value = rt.depthTexture; C.d.value = m.depthTexture; C.px.value.set(1 / rt.width, 1 / rt.height); C.lim.value.set(w - 1, h - 1); C.nf.value.set((camera.far - camera.near) / (camera.far * camera.near), 1 / camera.near); r.setRenderTarget(this.views[0].rt); this.quad.material = this.comp; r.render(this.qs, this.cam);
-    F.length = 0; for (const o of L) if (FINE.test(o.material.name)) F.push(o); part.value = 2; r.setRenderTarget(this.views[1].rt); if (F.length) r.render(this.fake, camera); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); part.value = 0; F.length = 0; }
+    F.length = 0; for (const o of L) if (FINE.test(o.material.name) || k > 2 && o.material.name === 'fx-fires') F.push(o); part.value = k > 2 ? 4 : 2; r.setRenderTarget(this.views[1].rt); if (F.length) r.render(this.fake, camera); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); part.value = 0; F.length = 0; }
 }
