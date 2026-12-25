@@ -226,6 +226,15 @@ The inline script in `index.html` paints the sky, the hull, three rows of skylin
 - **Counts in Defense mode**: your own units under each order icon (same `skyfall-counts` event as the sandbox trays, forward bases from `ops.bases`), alien units by type in the `.en` line of the status panel; on low windows that line becomes its own strip.
 - **Camera tour** (`core/coach.js`): film camera, follow a unit, free camera and map. Starts after 40 s of undisturbed battle, never while a mothership charges or fires, or while planning, aiming, paused, filming or in settings. Progress is stored per step in `skyfallUi.coach` (3 = done), so "Try it" can interrupt it. Off in `?test` unless `&coach=1`. Texts are in `STEPS`.
 
+### 2.16 Control schemes
+`CONTROLS.scheme` in `core/camera.js`, chosen under Settings > Game, saved as `skyfallUi.ctl`, applied at once.
+| | Classic (default) | New |
+|---|---|---|
+| One finger | move | turn and tilt |
+| Two fingers | pinch zoom, twist turn, slide up or down to tilt | move, pinch zoom; no twist, no tilt |
+| Left / right mouse drag | move / turn and tilt | turn and tilt / move |
+Taps, double-tap, wheel and keys are the same. Turning and zooming keep a chase or follow; moving ends it, so in the new scheme a two-finger drag ends it and a pinch does not. Moving is always along the ground, never straight up. Texts: `controlsText()` in `settings.js`, `STEPS` in `coach.js`. Test: `node test/lead_controls.mjs`.
+
 ## 3. Interfaces
 ### 3.1 Handlers given to `createUI`
 | Handler | Meaning |

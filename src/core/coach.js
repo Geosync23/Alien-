@@ -1,10 +1,13 @@
 // A three-step tour of the camera controls, once per player, in a calm moment of the first battle. Progress is remembered per step, so "Try it" can interrupt it and it goes on later.
+import { CONTROLS } from './camera.js';
 const $ = s => document.querySelector(s), FIRST = 40, AGAIN = 9; // seconds of undisturbed battle before the first step, and before the next one after an interruption
 const touch = () => matchMedia('(pointer:coarse)').matches;
 export const STEPS = [
   { at: '#t-film', go: 'Try it', title: 'Film camera', text: 'A director finds the best shots of the battle for you. Move the camera yourself to take it back.' },
   { at: '#t-chase', go: 'Try it', title: 'Follow a unit', text: 'Ride along with a jet, a tank or a soldier. Press it again for the next one.' },
-  { at: '#map', title: 'Go anywhere', text: () => touch() ? 'Drag to move, pinch to zoom, use two fingers to turn and tilt. Tap the small map to open it and jump across the city.' : 'Drag to move, scroll to zoom, right-drag to turn and tilt. Click the small map to open it and jump across the city.' }];
+  { at: '#map', title: 'Go anywhere', text: () => (touch()
+    ? CONTROLS.scheme === 'new' ? 'One finger turns the view, two fingers move it, pinch to zoom.' : 'Drag to move, pinch to zoom, use two fingers to turn and tilt.'
+    : CONTROLS.scheme === 'new' ? 'Drag to turn, right-drag to move, scroll to zoom.' : 'Drag to move, scroll to zoom, right-drag to turn and tilt.') + ' Open the small map to jump across the city. Settings has a second control scheme.' }];
 export class Coach {
   /** H: {step() -> steps already seen, save(n), blocked() -> true while something else needs the player} */
   constructor(H) { this.H = H; this.t = 0; this.need = FIRST; this.on = false; const e = this.e = document.createElement('div'); e.id = 'coach'; e.className = 'pane'; e.setAttribute('role', 'status'); e.innerHTML = '<b></b><p></p><div><button class="no">Skip</button><span></span><button class="yes"></button><button class="nx">Next</button></div>'; $('#ui').append(e);

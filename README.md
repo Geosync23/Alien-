@@ -16,7 +16,7 @@ npx http-server dist      # or any static file server, then open it in a browser
 The page works from a single `index.html`; the `city-*.bin` files beside it make the big maps load quickly. Without them the device builds the city itself, which is slow.
 
 ## Controls
-Drag to pan, right-drag or two fingers to rotate and tilt, scroll or pinch to zoom, double-tap to dive in. Tap the city to call a strike, send troops or set up a forward base. Keys: `Space` pause, `I` overview, `C` chase a unit, `V` cinematic camera, `B` auto battle, `M` sound, `H` hide interface.
+Drag to pan, right-drag or two fingers to rotate and tilt, scroll or pinch to zoom, double-tap to dive in. A second scheme in Settings turns with one finger and moves with two. Tap the city to call a strike, send troops or set up a forward base. Keys: `Space` pause, `I` overview, `C` chase a unit, `V` cinematic camera, `B` auto battle, `M` sound, `H` hide interface.
 
 ## Working on it
 Start with [CLAUDE.md](CLAUDE.md) and [docs/STATUS.md](docs/STATUS.md). Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

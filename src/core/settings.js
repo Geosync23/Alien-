@@ -1,6 +1,7 @@
 /* The settings screen: one dialog over the menu or the battle, plus the single "running slowly" offer. ui.js creates it and passes what it needs as H:
    {h: handlers from main.js, T, ico, MAPS, mem, keep(o), say(t, big), track(), mapOn(v), bare(), leave(fn), mode(): {mode, difficulty} | null, modes: names, closeMenus()}
    Anything that needs a reload (preset, army, map) is collected in `draft` and applied once. The rest acts at once. */
+import { CONTROLS } from './camera.js';
 import { QUALITY, PRESETS_ORDER, ARMY } from '../render/env.js'; import { scaledCaps, TEAM } from '../shared/const.js';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)], body = document.body;
 export const PRESET_TEXT = {
@@ -13,6 +14,12 @@ const TABS = [['gfx', 'Graphics'], ['snd', 'Sound'], ['game', 'Game'], ['perf', 
 export const armyTotal = k => { const c = scaledCaps(k); let n = 0; for (let i = 0; i < c.length; i++) if (TEAM[i] === 0 || TEAM[i] === 1) n += c[i]; return n; };
 const about = n => (Math.round(n / 1000) * 1000).toLocaleString('en-US'), sizeOf = u => SIZES.reduce((a, b) => Math.abs(ARMY[b] - u) < Math.abs(ARMY[a] - u) ? b : a), units = d => ARMY[d.army] || QUALITY[d.q].units;
 /** a first guess from what the browser tells; ui memory lowers it once a battle has really run slowly */
+/** how the camera is moved in the chosen scheme, for the settings page */
+export function controlsText(c = CONTROLS.scheme) {
+  const t = matchMedia('(pointer:coarse)').matches, end = t ? ' Double-tap to dive in. Tap the city to call a strike there.' : ' WASD and QE fly the camera. Click the city to call a strike there.';
+  if (t) return (c === 'new' ? 'One finger turns and tilts the view. Two fingers together move across the city, and pinching zooms.' : 'One finger moves across the city. Two fingers pinch to zoom, twist to turn, and slide up or down together to tilt.') + end;
+  return (c === 'new' ? 'Drag to turn and tilt, right-drag to move across the city, scroll to zoom to the pointer.' : 'Drag to move across the city, right-drag to turn and tilt, scroll to zoom to the pointer.') + end;
+}
 export function recommended(mem = {}) { const phone = matchMedia('(pointer:coarse)').matches, gb = navigator.deviceMemory || 8, cores = navigator.deviceMemory ? navigator.hardwareConcurrency || 8 : 8; /* Safari rounds the cores and hides the memory: no guess there */ let i = PRESETS_ORDER.indexOf(phone ? 'med' : 'high'); if (cores <= 4 || gb <= 3) i--; if (cores <= 2 || gb <= 2) i--; const m = PRESETS_ORDER.indexOf(mem.best); return PRESETS_ORDER[Math.max(0, m >= 0 ? Math.min(i, m) : i)]; }
 
 export class Settings {
@@ -30,7 +37,7 @@ export class Settings {
 <h3>Light</h3>${seg('light', LIGHT.map((l, i) => [i, l[1]]), 'Light')}<h3>Interface</h3>${sw('s-auto', 'Follow new ground forces', 'The camera rides along when they set out')}${sw('s-map', 'Small map')}
 <div class="city"><h3>City</h3><div class="seg" role="radiogroup" aria-label="City">${H.MAPS.map(([m, t, d]) => `<button role="radio" data-m="${m}">${t}<small>${d}</small></button>`).join('')}</div></div>
 <div class="ing"><h3>This battle</h3><div class="two"><button class="act" id="s-new"></button><button class="act" id="s-menu"></button></div></div>
-<h3>Controls</h3><p class="note">${touch ? 'Drag to move, pinch and twist with two fingers, slide two fingers up or down to tilt. Double-tap to dive in. Tap the city to call a strike there.' : 'Drag to move, right-drag to orbit, scroll to zoom to the pointer, WASD and QE to fly. Click the city to call a strike there. The comma key opens these settings.'}</p></section>
+<h3>Controls</h3>${seg('ctl', [['classic', 'Classic'], ['new', 'New']], 'Controls')}<p class="note" id="s-ctl"></p></section>
 <section id="s-perf" role="tabpanel"><div class="num"></div><p class="ver"></p><h3>Adjusted automatically</h3><p class="adj"></p><h3>For the developers</h3><p class="note">Copies the exact measurements of this device, ready to paste into a message.</p><button class="act" id="s-copy">Copy details</button><details><summary>Show the details</summary><textarea id="fps" readonly rows="7" spellcheck="false" aria-label="Technical details"></textarea></details></section></div>
 <footer><p></p><div><button class="act" id="s-later"></button><button class="act main" id="s-apply"></button></div></footer></div>`;
     el.addEventListener('click', e => this._click(e)); for (const [id, k] of [['s-sfx', 'sfx'], ['s-vol', 'mus']]) { const r = $('#' + id); if (!r) continue; r.oninput = () => { H.keep({ [k]: r.value / 100 }); this.mix(); this._draw(); }; if (k === 'sfx') r.onchange = () => dispatchEvent(new CustomEvent('skyfall-cue', { detail: 'ready' })); }
@@ -60,7 +67,7 @@ export class Settings {
 
   _click(e) {
     const H = this.H, h = H.h, d = this.draft, b = e.target.closest('button'); if (!b) { if (e.target === this.el) this.close(); return; } const s = b.dataset, id = b.id; if (this.sure && this.sure !== id) this.sure = null;
-    if (s.tab) return this.show(s.tab); if (s.q) d.q = s.q; else if ('army' in s) d.army = s.army; else if (s.m) d.map = s.m; else if (s.light) { this.light(+s.light); H.keep({ light: this.lit }); } else if (s.speed) { for (let k = 0; k < 3 && this.speed !== +s.speed; k++) h.speed(); }
+    if (s.tab) return this.show(s.tab); if (s.ctl) { CONTROLS.scheme = s.ctl; H.keep({ ctl: s.ctl }); this._draw(); return; } if (s.q) d.q = s.q; else if ('army' in s) d.army = s.army; else if (s.m) d.map = s.m; else if (s.light) { this.light(+s.light); H.keep({ light: this.lit }); } else if (s.speed) { for (let k = 0; k < 3 && this.speed !== +s.speed; k++) h.speed(); }
     else if (id === 's-close') return this.close(); else if (id === 's-snd1') return this.toggleSound(); else if (id === 's-mus') H.keep({ music: !!h.music() });
     else if (id === 's-iso') { this.close(); return h.iso(); } else if (id === 's-bare') { this.close(); return H.bare(); } else if (id === 's-auto') { const t = H.track(); if (t) { t.auto = !t.auto; H.keep({ follow: t.auto }); } } else if (id === 's-map') H.mapOn(H.mem.map === false);
     else if (id === 's-new' || id === 's-menu') { if (this.sure !== id && this._playing) this.sure = id; else return id === 's-menu' ? H.leave(() => h.menu ? h.menu() : location.reload()) : H.leave(() => { const m = H.mode(); if (m) h.launch?.({ map: h.map, ...m, fresh: true }); h.restart(); }); }
@@ -72,7 +79,7 @@ export class Settings {
   /** save and reload. A running battle starts again in the same mode; from the menu the reload ends at the menu */
   commit(d) { const { h, keep, mode } = this.H, m = mode(); keep({ next: null }); try { const q = new URLSearchParams(location.search); for (const k of ['map', 'quality', 'army']) q.delete(k); history.replaceState(null, '', location.pathname + (q.size ? '?' + q : '') + location.hash); } catch { } const all = { ...this.cur, ...d }; if (m && !body.classList.contains('intro')) h.launch?.({ map: all.map, ...m, fresh: true }); h.apply({ q: all.q, army: all.army, map: all.map }); }
 
-  _draw() {
+  _draw() { { const c = CONTROLS.scheme, n = $('#s-ctl'); for (const b of $$('[data-ctl]', this.el)) b.setAttribute('aria-checked', b.dataset.ctl === c); if (n) n.textContent = controlsText(c); }
     if (!this.on) return; const H = this.H, d = this.draft, m = H.mem, el = this.el, on = (s, f) => { for (const b of $$(s, el)) b.setAttribute('aria-checked', !!f(b)); }, best = recommended(m);
     on('[data-q]', b => b.dataset.q === d.q); on('[data-army]', b => b.dataset.army === d.army); on('[data-m]', b => b.dataset.m === d.map); on('[data-light]', b => +b.dataset.light === this.lit); on('[data-speed]', b => +b.dataset.speed === this.speed); on('#s-snd1', () => this.sound || !H.started?.() && m.sound !== false); on('#s-mus', () => m.music !== false); on('#s-auto', () => m.follow); on('#s-map', () => m.map !== false);
     for (const b of $$('[data-q]', el)) $('em', b).textContent = [b.dataset.q === best && 'Recommended', b.dataset.q === this.cur.q && d.q !== this.cur.q && 'in use'].filter(Boolean).join(', ').replace(/^i/, 'I'); $('[data-army=""] small', el).textContent = `Now ${ARMY_TEXT[sizeOf(QUALITY[d.q].units)].toLowerCase()}`;

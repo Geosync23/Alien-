@@ -1,0 +1,10 @@
+// The control scheme switch in Settings, and that it survives a reload. node test/lead_controls_ui.mjs
+import { bundle, html } from '../tools/build.mjs'; import { createRequire } from 'module'; import http from 'http'; import fs from 'fs';
+const { chromium } = createRequire('/')('playwright'), page = html(await bundle('src/main.js'), fs.readFileSync('src/index.html', 'utf8'));
+const s = http.createServer((a, r) => { r.statusCode = /\.bin/.test(a.url) ? 404 : 200; r.setHeader('content-type', 'text/html'); r.end(page); }); await new Promise(k => s.listen(0, k));
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), p = await c.newPage(); p.on('pageerror', e => console.log('PAGEERROR', e.stack.slice(0, 300)));
+const open = async () => { await p.goto(`http://localhost:${s.address().port}/?test&open=1&quality=min&army=small&map=classic`); await p.waitForFunction('window.__ready||window.__fail', null, { timeout: 50000 }); await p.evaluate(() => { document.querySelector('#o-set').click(); document.querySelector('[data-tab=game]').click(); }); await p.waitForTimeout(500); };
+const read = () => p.evaluate(() => [[...document.querySelectorAll('[data-ctl]')].map(b => b.textContent + (b.getAttribute('aria-checked') === 'true' ? '*' : '')).join(' '), document.querySelector('#s-ctl').textContent]);
+await open(); const first = await read(); await p.evaluate(() => document.querySelector('[data-ctl=new]').click()); const second = await read(); await p.evaluate(() => document.querySelector('#s-ctl').scrollIntoView({ block: 'end' })); await p.waitForTimeout(300); await p.screenshot({ path: 'shots/controls.png' });
+await open(); const third = await read(); console.log(first.join(' | ')); console.log(second.join(' | ')); console.log('after reload:', third[0]);
+console.log(/Classic\*/.test(first[0]) && /New\*/.test(second[0]) && first[1] !== second[1] && /New\*/.test(third[0]) ? 'PASS' : 'FAIL'); await b.close(); s.close();
