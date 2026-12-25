@@ -28,7 +28,7 @@ export class Cinema {
   onEvents(ev, n) { this.fed = true; this._events(ev, n); }
   _events(ev, n) { const B = this.city.buildings, cam = this.rig.cam.position; let tall = null;
     for (let i = 0; i < n; i++) { const o = i * EV_STRIDE, t = ev[o];
-      if (t === EV.BLASTWAVE) { this.waves.push({ x: ev[o + 1], y: ev[o + 2], z: ev[o + 3], R: ev[o + 4], dur: ev[o + 5], t: 0, hit: false }); this.waveT = ev[o + 5]; if (this._auto) this._wave(this.waves[this.waves.length - 1]); }
+      if (t === EV.BLASTWAVE && ev[o + 7] !== 1) { this.waves.push({ x: ev[o + 1], y: ev[o + 2], z: ev[o + 3], R: ev[o + 4], dur: ev[o + 5], t: 0, hit: false }); this.waveT = ev[o + 5]; if (this._auto) this._wave(this.waves[this.waves.length - 1]); }
       else if (t === EV.NUKE && this._auto) this._cut(this.nuke({ x: ev[o + 1], y: ev[o + 2], z: ev[o + 3], R: ev[o + 4], tel: ev[o + 6], air: ev[o + 7] > 0 }), 7);
       else if (t === EV.SHIP_STATE && this._auto) this._state(ev[o + 1] | 0, ev[o + 2] | 0);
       else if (t === EV.BUILDING_GONE) { const b = ev[o + 1] | 0; this.track?.map.scar(B.x[b], B.z[b], 9); }

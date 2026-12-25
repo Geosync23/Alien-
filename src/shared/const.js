@@ -53,7 +53,7 @@ export const EV = {
   BUILDING_GONE:5, // x = building index. Vaporised outright (blast wave core): straight to rubble. a,b,c = impulse dir
   SEG_BREAK:6,   // x = segment index (bridge/viaduct/highway)
   CRATER:7,      // x,y,z centre, a = radius, b = depth. Both sides call applyCrater()
-  BLASTWAVE:8,   // the city-killer. x,y,z impact, a = max radius, b = duration s for the front to reach a, c = strength 0..1. front radius(t) = blastRadius(t,a,b)
+  BLASTWAVE:8,   // the city-killer. x,y,z impact, a = max radius, b = duration s for the front to reach a, c = strength 0..1; d = 1 for a physical front (disaster mode, no wall of fire). front radius(t) = blastRadius(t,a,b)
   ORBITAL:9,     // human orbital laser strike: x,y,z target, a = beam radius, b = duration s, c = telegraph seconds before it fires
   SHIELD_HIT:10, // x,y,z on hull/shield; a = ship index; b = size
   MUZZLE:11,     // x,y,z, a,b,c dir, d = SHOT kind
@@ -64,6 +64,7 @@ export const EV = {
   CALLOUT:16,    // UI message; x = message id (see MSG), y,z = params
   SPLASH:17,     // water impact: a = size
   NUKE:19,       // x,y,z ground zero, a = blast radius, b = wave duration s, c = seconds of warning before it detonates; d = 1 + ship it strikes (x,y,z on its hull, it moves along), 0 = the ground
+  DET:41,        // disaster mode, nuclear burst: x,y,z = point of burst (y absolute), a = energy kt, b = height of burst above ground m, c = burst number, d = ground height, e = duration key of its BLASTWAVE. Goes out before its BLASTWAVE
   DUST:18,       // dust burst / rolling dust: a = radius, b = strength
   HEAVY:40,      // heavy ordnance in flight (drawn by HeavyRenderer): x,y,z start; a,b,c end; d = HSHOT kind (heavy/layout.js); e = flight time s; f = apex/loft height m; g = launcher heavy slot
 };
@@ -72,7 +73,8 @@ export const EXPL = { GENERIC:0, FUEL:1 /*fireball + black smoke: jets, cars*/, 
 export const CAUSE = { BLAST:0, IMPACT:1, UNSUPPORTED:2, BEAM:3, WAVE:4 };
 export const MSG = { SHIP_ARRIVE:0, BEAM_CHARGE:1, BEAM_FIRE:2, FIGHTERS:3, JETS:4, ARMOR:5, TROOPS:6, ORBITAL:7, ALIEN_GROUND:8, SHIP_DOWN:9, HELIS:10, SHIP_SHIELD_DOWN:11, HUMANS_WIN:12, ALIENS_WIN:13,
   COLOSSUS:20, COLOSSUS_DOWN:21, BOMBERS:22, FLEET:23, ARTILLERY:24, WARSHIP_SUNK:25, BOMBER_DOWN:26, NUKE:30, DEF_FIRST_SHIP:31, ORBITAL_ONLINE:32, NUKE_ONLINE:33, SITE_LOST:34, CITY_COLLAPSE:35, GUNSHIPS:36, PODS:37, SHIP_MOVES:38 };
-export function blastRadius(t, maxR, dur) { const u = Math.min(1, Math.max(0, t / dur)); return maxR * (1 - Math.pow(1 - u, 1.7)); }
+export const FRONTS = new Map(); /* Math.fround(duration) -> f(t): fronts that follow physics (disaster mode) instead of the curve below. Every reaction to a blast wave asks blastRadius, so all of them follow */
+export function blastRadius(t, maxR, dur) { if (FRONTS.size) { const f = FRONTS.get(Math.fround(dur)); if (f) return Math.min(maxR, f(t)); } const u = Math.min(1, Math.max(0, t / dur)); return maxR * (1 - Math.pow(1 - u, 1.7)); }
 
 // ---------- city enums ----------
 export const M = { LOT:0, ROAD:1, SIDEWALK:2, PARK:3, WATER:4, BUILDING:5, PLAZA:6, HILL:7 /* wild/steep, walkable not drivable */, BEACH:8, DECK:9 /* road bridge over water, use deckY */, OUT:10 };
