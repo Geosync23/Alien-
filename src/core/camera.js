@@ -81,5 +81,5 @@ export class CameraRig {
   _finish(dt, d) { const c = this.cam, k = this.calm ? 0 : 1, t = this.time, n = (a, b) => Math.sin(t * a + b) * .6 + Math.sin(t * a * 2.17 + b * 3.1) * .28 + Math.sin(t * a * 4.9 + b * 5.3) * .12, w = c.fov * .0002;
     if (this.hand > .01 && k) { const h = this.hand * w; c.rotateX(n(1.1, 1) * h); c.rotateY(n(.9, 4) * h * 1.2); c.rotateZ(n(.7, 2) * h * .7); }
     if (this.shake > .002) { const s = Math.min(1.6, this.shake), a = Math.min(1, s * s * .6 + s * .25) * k, q = Math.min(1, 160 / (d + 60)); c.rotateX(n(27, 0) * a * .014 * (.35 + q)); c.rotateY(n(24, 7) * a * .012 * (.35 + q)); c.rotateZ(n(21, 3) * a * .016 * (.3 + q)); c.position.y += n(29, 9) * a * .35 * q; c.position.x += n(25, 5) * a * .25 * q; this.shake = Math.max(0, this.shake * Math.exp(-dt * 2.2) - dt * .06); }
-    const near = clamp(d * .03, .2, 20); c.fov = this.fov; c.near = near; c.far = METRO ? 26000 : 14000; c.updateProjectionMatrix(); c.updateMatrixWorld(true); this.onFrame?.(dt); }
+    const near = clamp(d * .03, .2, 20); c.fov = this.fov; c.near = near; c.far = this.far || (METRO ? 26000 : 14000); c.updateProjectionMatrix(); c.updateMatrixWorld(true); this.onFrame?.(dt); }
 }
