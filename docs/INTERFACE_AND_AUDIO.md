@@ -221,6 +221,11 @@ A 4 m raster of building tops. Only 4x4-texel tiles touched by a building are st
 ### 2.15 Loading screen
 The inline script in `index.html` paints the sky, the hull, three rows of skyline and the bay onto canvases once (deterministic, redrawn on resize). Everything that moves afterwards is a CSS animation of `transform` or `opacity` on those layers, so it does not depend on the main thread, which is busy building the city. Seven random tips rotate by CSS as well. `ui.load(text, fraction)` moves the bar; `#lm` names the map; `#ltag` names the mode when one is pending. The font stylesheet loads without blocking the first paint. On `ready()` the picture pushes forward and dissolves into the live city; title and tagline stay in place because `#load` and `#open` share `.title` and `.foot`.
 
+### 2.15 Announcements, force counts and the camera tour
+- **Announcements** (`say(id, x, z)` in `ui.js`): one line at a time. Heavy ones (`WEIGHT`) replace what is on screen; the others wait in a queue (at most 4, dropped after 9 s). Alien moves (`ALIEN_MSG`) are announced every time, with a 5 s guard against doubles; your own reinforcements at most every 12 s. In Defense mode, landings, drop pods and a colossus also add a pill with a "Show" button that flies there; the point comes from the CALLOUT event (`y`, `z` fields).
+- **Counts in Defense mode**: your own units under each order icon (same `skyfall-counts` event as the sandbox trays, forward bases from `ops.bases`), alien units by type in the `.en` line of the status panel; on low windows that line becomes its own strip.
+- **Camera tour** (`core/coach.js`): film camera, follow a unit, free camera and map. Starts after 40 s of undisturbed battle, never while a mothership charges or fires, or while planning, aiming, paused, filming or in settings. Progress is stored per step in `skyfallUi.coach` (3 = done), so "Try it" can interrupt it. Off in `?test` unless `&coach=1`. Texts are in `STEPS`.
+
 ## 3. Interfaces
 ### 3.1 Handlers given to `createUI`
 | Handler | Meaning |

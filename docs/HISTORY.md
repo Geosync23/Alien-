@@ -1,6 +1,10 @@
 # History and decisions
 Newest first. Add an entry for every release and every notable decision, including what was tried and dropped.
 
+## Release 4.1 (25 December 2026)
+**Asked for:** unit counts per type in Defense mode, announcements for every alien wave including the first, a tooltip partway through that points out the camera controls. The owner says the game mode "really works well".
+**Causes found:** counts were hidden by a style rule to make room for prices; announcements were discarded when another line was showing and then muted for 25 s, and the first fighter wave always follows the mothership's own line; gunships, drop pods and moving motherships had no line at all.
+
 ## Release 4 (24 December 2026)
 **Asked for:** a settings menu reachable from the main menu and the game, a wider range of graphics presets with a couple of lower ones, and an optimisation pass by separate workers with a reviewer, without losing effects or density.
 **Built:** settings screen, presets `min` and `vlow`, army size as its own setting, adaptive half-size smoke, cheaper far shading, faster governor, view-culled buildings and props, a rehearsal battle in the worker while loading.

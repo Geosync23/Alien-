@@ -1,7 +1,7 @@
 # Status
 _Update this file in every working session. Newest information wins over every other document._
 
-**Last updated:** 24 December 2026 · **Release:** 4 (settings screen, six presets, army size setting, optimisation), live. `main` equals the live page
+**Last updated:** 25 December 2026 · **Release:** 4.1 (force counts, announcements, camera tour), live. `main` equals the live page
 
 ## What is live
 | Page | Contents | Artifact id |
@@ -16,7 +16,7 @@ Both are private Claude artifacts of the owner's account. From another account t
 2. Does Megacity load on the phone, or did it step down to Capital or Metro?
 3. First impressions of the sound: nobody has ever listened to it.
 4. Whether the mothership should be resized for the bigger maps. They said: not now.
-5. Is Defense mode fun and fair for a human? It was balanced only with scripted players (`docs/TESTING.md`, balance table).
+5. Balance details of Defense mode. First verdict: "really works well".
 
 ## Never verified
 No real phone or GPU has been available to any build session: frame rate, heat, iOS memory limits, Safari behaviour, touch feel and audio are confirmed only by the owner's comments on release 1 ("running very well", some stutter in heavy moments, imperfect frame pacing). Release 2 contains fixes for exactly that, measured only with software rendering.
