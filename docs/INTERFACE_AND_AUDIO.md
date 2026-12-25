@@ -235,18 +235,25 @@ The inline script in `index.html` paints the sky, the hull, three rows of skylin
 | Left / right mouse drag | move / turn and tilt | turn and tilt / move |
 Taps, double-tap, wheel and keys are the same. Turning and zooming keep a chase or follow; moving ends it, so in the new scheme a two-finger drag ends it and a pinch does not. Moving is always along the ground, never straight up. Texts: `controlsText()` in `settings.js`, `STEPS` in `coach.js`. Test: `node test/lead_controls.mjs`.
 
-### 2.17 Title and loading: the crossing (`src/splash.js`)
-Replaces every earlier description of painted skylines and the `#load .art` layers.
-- **Idea:** a big street crossing in a sunlit city from straight above, with roofs, traffic, trees and a zebra crossing on both sides. The shadow of the mothership crosses it as the city loads; people stop and look up, and their pale faces spell the title. The ship itself is never shown. Keep it that way.
-- **Where it runs:** `tools/build.mjs` inlines the file before the game script (`<!--SPLASH-->`). `PLAZA` draws with its own small WebGL2 context, normally in a worker on an `OffscreenCanvas`, otherwise on the page. If that fails the class `paved` is removed and plain buttons on a plain ground remain.
-- **Drawing:** `city()` paints the crossing once with a 2D canvas, in metres, into four layers: road, over (roofs and trees, drawn above the people), glow (windows, headlights, lamps that come on in the shadow) and solid (where nobody walks). They become textures. Each frame is ground, cast shadows of the people (instanced), people (instanced), over, menu blocks. The CPU only moves about 1,500 people (0.3 ms).
-- **Smoothness rule:** the shadow must never follow the loading progress directly. While loading it creeps to about a third at most; the sweep starts when loading is finished, because shader compiling stalls the graphics chip for every page. Speeds change through `vel`, and a late frame delays motion instead of making it jump. The progress itself is the orange paint filling the note (paint 4).
-- **Look:** the owner chose the daytime city (`Aerial`, look 0) on 25 December 2026, with faces "not quite so bright", and the shade kept light enough to still feel like day. Two alternatives (`Print`, `Snow`) remain in the code for `?look=1` and `?look=2`; there is no button.
-- **Page API** `window.PLAZA_UI`: `progress(0..1)`, `rects([{x,y,w,h,paint}])` (1 = white outline, 2 = solid, 3 = keep clear, 4 = outline that fills with the progress, 0 = separate clear area), `empty(on)`, `poke(x,y)`, `look(n)`, `run()`, `stop()`, `perf` (late frames during loading and during the sweep; also in Settings > Performance > Copy details).
-- **Colour of writing:** `--pt` on `:root`, switched by the class `dusk` when the shadow reaches the lower part.
-- **Knobs:** letters `GLYPH`, person size `S` in `layout()`, crowd size in `crowd()`, sweep speed `.4` in `step()`, notches of the hull in the shader function `shade`.
-- **Reduced motion:** nobody walks, no flash. While the title covers the city, `main.js` skips simulation and drawing.
-- Tests: `lead_plaza WxH look` (square alone), `lead_title WxH`, `lead_title_live menu|pending`.
+### 2.17 Loading and title (`src/splash.js`)
+Inlined before the game script by `tools/build.mjs`. `PLAZA` draws with its own small WebGL2 context, normally in a worker. If that fails, the class `paved` is removed and plain buttons remain.
+
+**Acts** (`<html data-act>`, window event `plaza-act`):
+| Act | What | Why |
+|---|---|---|
+| `load` | Black; the lights of the chosen city come on one by one, as from orbit. City name, thin progress line, tip | Shader compiling stalls the graphics chip for every page on the device, so nothing here moves evenly: a pause is invisible. The crossing is prepared meanwhile |
+| `settle` | Same picture, all lights on. The crossing is already drawn, under full black | `main.js` first waits for a GL fence (`E.drainMs`), because calls return long before the chip has done the work. Then the title waits until its own last 26 frames are even (7 s at most) |
+| `out` | Power cut, district by district, about 1 s | |
+| `show` | Fade from black high above a big crossing by day, the camera draws in (`zoom` .56 to 1, slight turn), the shadow crosses from .75 s to 2.65 s, people look up and their faces spell the name; the menu comes at 2.7 s (`wait` class removed) | One clock `T`, nothing depends on loading |
+
+- A tap during the show skips to the menu; later taps scatter people. `run()` before the show (mode chosen before a reload) just fades out.
+- **Lights:** `assets/lights.json`, made by `SKY_MAP=<map> node tools/lights.mjs` from the real city (3,800 lights). Run it again after a city is re-baked.
+- **Crossing:** `city()` paints it once with a 2D canvas, in metres, into four layers: road, over (roofs and trees, above the people), glow (windows, headlights, lamps in the shadow), solid (where nobody walks). The world is `K` times larger than the screen; shaders convert with `wo()` and `sc()`.
+- **Look:** the owner chose the daytime city (look 0), faces "not quite so bright", shade light enough to feel like day. `?look=1` and `?look=2` are the two alternatives.
+- **Page API** `window.PLAZA_UI`: `progress(0..1)`, `skip()`, `rects([{x,y,w,h,paint}])` (1 = dark block with outline, 2 = orange, 3 = dark without outline, 0 = only keep clear), `empty(on)`, `poke(x,y)`, `run()`, `stop()`, `perf`. The last is in Settings > Performance > Copy details: late frames in the show, worst frame, how long both waits took.
+- **Knobs:** times in `step()`, letters `GLYPH`, person size `S`, crowd size in `crowd()`, hull notches in the shader function `shade`.
+- **Reduced motion:** no walking, no camera move, no flash. While the title covers the city, `main.js` skips simulation and drawing.
+- Tests: `lead_plaza WxH map` (every act stepped by hand), `lead_title WxH`, `lead_title_live menu|pending`.
 
 ## 3. Interfaces
 ### 3.1 Handlers given to `createUI`

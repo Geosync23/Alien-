@@ -1,7 +1,7 @@
 # Status
 _Update this file in every working session. Newest information wins over every other document._
 
-**Last updated:** 25 December 2026 · **Release:** 4.5 (title: a city crossing by day; busier streets round the viewer), live. `main` equals the live page
+**Last updated:** 25 December 2026 · **Release:** 4.6 (loading screen of city lights, title as a short film), live. `main` equals the live page
 
 ## What is live
 | Page | Contents | Artifact id |
@@ -12,6 +12,7 @@ _Update this file in every working session. Newest information wins over every o
 Both are private Claude artifacts of the owner's account. From another account they cannot be updated: publish a new page from `dist/` and record its id here (`docs/RELEASING.md`).
 
 ## Waiting on the owner
+0. Does the title still hitch on the phone? The line "Title:" in Copy details shows late frames and how long it waited.
 1. The text from Settings > Performance > Copy details, once after a nuke and once in a large battle (what the values mean: `docs/RENDERING.md`). It decides the smoke threshold (`soft` in `QUALITY`) and what to optimise next.
 2. Does Megacity load on the phone, or did it step down to Capital or Metro?
 3. First impressions of the sound: nobody has ever listened to it.
