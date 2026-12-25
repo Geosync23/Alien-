@@ -241,6 +241,8 @@ A ship has 42,000 shield and 62,000 hull points. The shield recharges over 120 s
 
 The orbital laser warns for 2.6 s, then burns for 3.4 s. Without a point it targets the weakest hovering ship and removes 30% of a full ship's combined shield and hull, spread over the burn. If there is no ship it targets the densest alien ground force. With a point it always strikes the ground. At most 6 strikes can be active.
 
+**Nuke.** `nuke()` aims at the ground, unless a mothership hangs above the target (within `SHIP_R`): then the warhead follows its hull (`onHull`) and strikes it. No shock wave reaches the city; aircraft within 260 m die. Energy, from the existing values: E = 0.34 x (42,000 + 62,000) = 35,360. The shield always breaks and absorbs the share of E that it has of the ship's full strength, so the hull loses `E x (1 - shield / 104,000)`: 21,080 through a full shield (34 %), 28,220 through half (46 %), 35,360 without (57 %). In Defense mode every strike is one of three hits instead. Test: `lead_nuke_ship`, pictures: `lead_nuke_ship_view`.
+
 ### 2.13 The director
 `Director` only sends commands. `setAuto(true)` builds a timed opening, then keeps both sides supplied. If a mothership is already present the opening is compressed: orders start at once and the last one follows after 30 s.
 

@@ -49,6 +49,7 @@ A human who reads the battle should beat "good". Knobs: `src/shared/defense.js`,
 | `q_*`, `h_gpu, h_gov, lead_soft` | Benchmark and picture comparison against a baseline copy, GPU A/B of a frozen moment, governor model, smoke switch |
 | `g_settings, g_settings_live` | Settings screen |
 | `lead_plaza`, `lead_title` (sizes as argument), `lead_title_live menu` and `pending` | Title screen: alone, in the page, and waking the live game |
+| `lead_nuke_ship`, `lead_nuke_ship_view <map>` | Nuke against a mothership: energy, moving target, Defense hits; pictures |
 | `lead_streets`, `lead_street_view <map>` | Pedestrians and cars round the viewer: numbers and pictures |
 | `lead_controls` (1 s, no browser), `lead_controls_ui` | Both camera control schemes; the switch and its memory |
 | `lead_coach` (real battle, 1 to 2 min), `lead_coach_static WxH` (fast) | Announcements, force counts, camera tour |

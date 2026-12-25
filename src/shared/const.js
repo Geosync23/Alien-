@@ -63,7 +63,7 @@ export const EV = {
   SHIP_STATE:15, // x = ship index, y = new state, z = old state
   CALLOUT:16,    // UI message; x = message id (see MSG), y,z = params
   SPLASH:17,     // water impact: a = size
-  NUKE:19,       // x,y,z ground zero, a = blast radius, b = wave duration s, c = seconds of warning before it detonates
+  NUKE:19,       // x,y,z ground zero, a = blast radius, b = wave duration s, c = seconds of warning before it detonates; d = 1 + ship it strikes (x,y,z on its hull, it moves along), 0 = the ground
   DUST:18,       // dust burst / rolling dust: a = radius, b = strength
   HEAVY:40,      // heavy ordnance in flight (drawn by HeavyRenderer): x,y,z start; a,b,c end; d = HSHOT kind (heavy/layout.js); e = flight time s; f = apex/loft height m; g = launcher heavy slot
 };

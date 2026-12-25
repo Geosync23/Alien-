@@ -15,6 +15,8 @@ Newest first. Add an entry for every release and every notable decision, includi
 
 **4.6, loading and title in acts.** The owner: "it still hitches really badly", "almost looks like gameplay", start higher, fade from black, quicker shadow, a separate loading screen is fine if it is beautiful. Likely cause of the remaining hitches: the page called itself ready while the graphics chip still had a long queue. Now a loading screen that cannot look late (city lights), a fence plus a check of our own frame rhythm, then the show.
 
+**4.7, nukes strike motherships.** They used to explode on the ground below, and the shield swallowed the whole hit. Now the hull is struck and the shield absorbs its share. No values were changed, as asked.
+
 ## Release 4 (24 December 2026)
 **Asked for:** a settings menu reachable from the main menu and the game, a wider range of graphics presets with a couple of lower ones, and an optimisation pass by separate workers with a reviewer, without losing effects or density.
 **Built:** settings screen, presets `min` and `vlow`, army size as its own setting, adaptive half-size smoke, cheaper far shading, faster governor, view-culled buildings and props, a rehearsal battle in the worker while loading.

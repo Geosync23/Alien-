@@ -1,7 +1,7 @@
 # Status
 _Update this file in every working session. Newest information wins over every other document._
 
-**Last updated:** 25 December 2026 · **Release:** 4.6 (loading screen of city lights, title as a short film), live. `main` equals the live page
+**Last updated:** 25 December 2026 · **Release:** 4.7 (nukes strike motherships), live. `main` equals the live page
 
 ## What is live
 | Page | Contents | Artifact id |
