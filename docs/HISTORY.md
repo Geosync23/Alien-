@@ -7,6 +7,8 @@ Newest first. Add an entry for every release and every notable decision, includi
 
 **Added right after (4.2):** a second camera control scheme on request (one finger turns, two fingers move and zoom); classic stays the default.
 
+**4.3, a new title screen.** Asked for something creative from "a spectrum you don't activate often", still slick. The old one was the reflex: dark skyline, glowing ship, title at the bottom left. The new one shows only the consequence: a crowd in the sun, a shadow, faces turning up. First draft failed by being too small (ants), with scratchy shadows and an S that read as a 5.
+
 ## Release 4 (24 December 2026)
 **Asked for:** a settings menu reachable from the main menu and the game, a wider range of graphics presets with a couple of lower ones, and an optimisation pass by separate workers with a reviewer, without losing effects or density.
 **Built:** settings screen, presets `min` and `vlow`, army size as its own setting, adaptive half-size smoke, cheaper far shading, faster governor, view-culled buildings and props, a rehearsal battle in the worker while loading.

@@ -48,6 +48,7 @@ A human who reads the battle should beat "good". Knobs: `src/shared/defense.js`,
 | `h_land, i_plan, i_rural` | Landmarks, countryside |
 | `q_*`, `h_gpu, h_gov, lead_soft` | Benchmark and picture comparison against a baseline copy, GPU A/B of a frozen moment, governor model, smoke switch |
 | `g_settings, g_settings_live` | Settings screen |
+| `lead_plaza`, `lead_title` (sizes as argument), `lead_title_live menu` and `pending` | Title screen: alone, in the page, and waking the live game |
 | `lead_controls` (1 s, no browser), `lead_controls_ui` | Both camera control schemes; the switch and its memory |
 | `lead_coach` (real battle, 1 to 2 min), `lead_coach_static WxH` (fast) | Announcements, force counts, camera tour |
 | `r_nan, r_powneg, r2_bin, r2_cost, r2_queue, r2_ui, r2_setup` | Shader NaN scans, memory by owner, cost during a battle, event queue, interface flows, planning abuse |

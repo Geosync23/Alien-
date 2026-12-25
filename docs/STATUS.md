@@ -1,7 +1,7 @@
 # Status
 _Update this file in every working session. Newest information wins over every other document._
 
-**Last updated:** 25 December 2026 · **Release:** 4.2 (force counts, announcements, camera tour, second control scheme), live. `main` equals the live page
+**Last updated:** 25 December 2026 · **Release:** 4.3 (new title and loading screen), live. `main` equals the live page
 
 ## What is live
 | Page | Contents | Artifact id |

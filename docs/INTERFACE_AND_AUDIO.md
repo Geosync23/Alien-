@@ -235,6 +235,17 @@ The inline script in `index.html` paints the sky, the hull, three rows of skylin
 | Left / right mouse drag | move / turn and tilt | turn and tilt / move |
 Taps, double-tap, wheel and keys are the same. Turning and zooming keep a chase or follow; moving ends it, so in the new scheme a two-finger drag ends it and a pinch does not. Moving is always along the ground, never straight up. Texts: `controlsText()` in `settings.js`, `STEPS` in `coach.js`. Test: `node test/lead_controls.mjs`.
 
+### 2.17 Title and loading: the square (`src/splash.js`)
+Replaces every earlier description of painted skylines and the `#load .art` layers.
+- **Idea:** a sunlit city square from straight above. The shadow of the mothership crosses it as the city loads; people stop and look up, and their pale faces spell the title. The ship itself is never shown. Keep it that way.
+- **Where it runs:** `tools/build.mjs` inlines the file before the game script (`<!--SPLASH-->`). `PLAZA` runs in its own worker on an `OffscreenCanvas`, so it stays smooth while the main thread builds the city; without support it runs on the page. If it fails, a plain sand background and normal buttons remain (class `paved` is missing).
+- **Page API** `window.PLAZA_UI`: `progress(0..1)` moves the shadow, `rects([{x,y,w,h,paint}])` says where the menu lies (paint 2 = solid orange, 1 = white outline, 3 = keep clear, unpainted, 0 = separate clear area), `empty(on)` clears the square for the mission screen, `poke(x,y)` scatters people, `run()` is the start flash and removes everything, `stop()` removes it at once.
+- **Colour of writing:** `--pt` on `:root`, switched by the class `dusk` when the shadow reaches the lower part.
+- **Knobs:** letter strokes `GLYPH`, person size `S` in `layout()`, crowd size in `crowd()`, shadow speed in `step()` (`shown`), sizes of the hull's teeth in `rim()`. Frames above 11 ms make it draw every second frame.
+- **Reduced motion:** nobody walks, no flash.
+- While the title covers the city, `main.js` skips simulation and drawing.
+- Tests: `lead_plaza WxH` (square alone, seconds), `lead_title WxH`, `lead_title_live menu|pending`.
+
 ## 3. Interfaces
 ### 3.1 Handlers given to `createUI`
 | Handler | Meaning |

@@ -23,6 +23,8 @@ A spectator battle simulation that will grow into a game. Styled after 1990s ali
 - The mothership keeps its size (520 m radius) until the owner asks.
 - Not wanted for now: enterable interiors, full physics.
 
+- **Presentation should avoid the genre reflex.** The owner explicitly asked for ideas away from the usual defaults that still look professional. The title screen (a crowd seen from above) is the reference.
+
 ## How the owner works
 - Tests on a phone, gives broad creative direction, expects independent decisions: "I'll leave it to you". Asks for big jumps in ambition, then corrects by feel.
 - Likes seeing pictures of progress early, including overhead maps before a layout is final. That is how the patchy-city problem was caught.
