@@ -238,13 +238,15 @@ Taps, double-tap, wheel and keys are the same. Turning and zooming keep a chase 
 ### 2.17 Title and loading: the square (`src/splash.js`)
 Replaces every earlier description of painted skylines and the `#load .art` layers.
 - **Idea:** a sunlit city square from straight above. The shadow of the mothership crosses it as the city loads; people stop and look up, and their pale faces spell the title. The ship itself is never shown. Keep it that way.
-- **Where it runs:** `tools/build.mjs` inlines the file before the game script (`<!--SPLASH-->`). `PLAZA` runs in its own worker on an `OffscreenCanvas`, so it stays smooth while the main thread builds the city; without support it runs on the page. If it fails, a plain sand background and normal buttons remain (class `paved` is missing).
-- **Page API** `window.PLAZA_UI`: `progress(0..1)` moves the shadow, `rects([{x,y,w,h,paint}])` says where the menu lies (paint 2 = solid orange, 1 = white outline, 3 = keep clear, unpainted, 0 = separate clear area), `empty(on)` clears the square for the mission screen, `poke(x,y)` scatters people, `run()` is the start flash and removes everything, `stop()` removes it at once.
+- **Where it runs:** `tools/build.mjs` inlines the file before the game script (`<!--SPLASH-->`). `PLAZA` draws with its own small WebGL2 context, normally in a worker on an `OffscreenCanvas`, otherwise on the page. If that fails the class `paved` is removed and plain buttons on a plain ground remain.
+- **Drawing:** the paving is rendered once into a texture; each frame is one full-screen quad (ground, great shadow, painted menu), one instanced draw for cast shadows shaped like walking people, one for the people. The CPU only moves about 1,500 people (0.2 ms).
+- **Smoothness rule:** the shadow must never follow the loading progress directly. While loading it creeps to about a third at most; the sweep starts when loading is finished, because shader compiling stalls the graphics chip for every page. Speeds change through `vel`, and a late frame delays motion instead of making it jump. The progress itself is the orange paint filling the note (paint 4).
+- **Looks:** `Print` (default, two inks on paper), `Aerial` (photographic), `Snow`; number in `localStorage.skyfallLook` or `?look=`, button on the title. Colours and materials are the `uL` branches in the shaders; page colours are the `data-look` rules in `index.html`. The owner may settle on one: then remove the button.
+- **Page API** `window.PLAZA_UI`: `progress(0..1)`, `rects([{x,y,w,h,paint}])` (1 = white outline, 2 = solid, 3 = keep clear, 4 = outline that fills with the progress, 0 = separate clear area), `empty(on)`, `poke(x,y)`, `look(n)`, `run()`, `stop()`, `perf` (late frames during loading and during the sweep; also in Settings > Performance > Copy details).
 - **Colour of writing:** `--pt` on `:root`, switched by the class `dusk` when the shadow reaches the lower part.
-- **Knobs:** letter strokes `GLYPH`, person size `S` in `layout()`, crowd size in `crowd()`, shadow speed in `step()` (`shown`), sizes of the hull's teeth in `rim()`. Frames above 11 ms make it draw every second frame.
-- **Reduced motion:** nobody walks, no flash.
-- While the title covers the city, `main.js` skips simulation and drawing.
-- Tests: `lead_plaza WxH` (square alone, seconds), `lead_title WxH`, `lead_title_live menu|pending`.
+- **Knobs:** letters `GLYPH`, person size `S` in `layout()`, crowd size in `crowd()`, sweep speed `.4` in `step()`, notches of the hull in the shader function `shade`.
+- **Reduced motion:** nobody walks, no flash. While the title covers the city, `main.js` skips simulation and drawing.
+- Tests: `lead_plaza WxH look` (square alone), `lead_title WxH`, `lead_title_live menu|pending`.
 
 ## 3. Interfaces
 ### 3.1 Handlers given to `createUI`
