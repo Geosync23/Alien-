@@ -220,6 +220,8 @@ The arrival times are the first sign of landing in `test/c_ops.mjs` across sever
 ### 2.10 Civilians
 Pedestrians walk along sidewalks and wander in parks. Cars follow lanes with spacing, signals and curved turns. Both panic when local heat is high, and cars may be abandoned or burn. On the big maps `roam()` moves a few civilians per tick from places where nothing happens to the area around the arena. New civilians are only added while no alien fighters or troops are alive.
 
+**Street life follows the viewer.** The page sends `{cmd:'eye', x, z, d}` twice a second (point looked at, distance to it; not queued, not a battle command). `Civ.crowd()` keeps up to 1,500 pedestrians and 330 cars (70 % and 45 % of the caps at most, about half that in wartime) within about 125 to 380 m of that point and fills it from civilians far out of sight, 12 to 32 per tick. Low cameras only get new people at the rim of the view (`unseen`). The totals do not change, so the cost does not either. Test: `lead_streets`, pictures: `lead_street_view`.
+
 ### 2.11 Set-piece units
 Colossi, bombers, the fleet and artillery live in `world.heavy` and are simulated by `src/heavy/sim.js`. `Heavies` is a thin adapter: `refresh()` lists live targets per team each tick, `pos(i)` and `aim(i)` return points **through `this.x, y, z, r`**, `near` and `pick` choose targets, `shoot` fires a visible shot with delayed damage, and `hit` forwards damage to `heavyCtl.damage`.
 

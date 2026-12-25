@@ -19,7 +19,7 @@ export const K = { A_FIGHTER:0, A_GUNSHIP:1, A_DROPSHIP:2, H_JET:3, H_HELI:4, MI
   H_TRANSPORT:15 /* big troop helicopter, heli layout */, H_CARGO:16 /* paradrop aircraft, air layout */, H_TRUCK:17 /* troop truck, ground layout */, A_POD:18 /* alien drop pod: ground layout, y falls from the sky, FL.OPEN once open */ };
 export const KIND_COUNT = 19;
 export const KIND_NAME = ['A_FIGHTER','A_GUNSHIP','A_DROPSHIP','H_JET','H_HELI','MISSILE','A_TROOP','A_WALKER','A_HOVER','H_TROOP','H_TANK','H_APC','H_AA','CIV_PED','CIV_CAR','H_TRANSPORT','H_CARGO','H_TRUCK','A_POD'];
-export const CAP =       [4000, 160, 60, 3200, 240, 1600, 6000, 160, 360, 8000, 560, 320, 160, 4000, 1600, 90, 30, 200, 400]; // full-quality capacities
+export const CAP =       [4000, 160, 60, 3200, 240, 1600, 6000, 160, 360, 8000, 560, 320, 160, 5000, 1900, 90, 30, 200, 400]; // full-quality capacities
 export const TEAM =      [1,1,1, 0,0,-1, 1,1,1, 0,0,0,0, 2,2, 0,0,0,1]; // 0 human military, 1 alien, 2 civilian, -1 per-unit
 export const IS_AIR =    [1,1,1,1,1,1,0,0,0,0,0,0,0,0,0, 1,1,0,0];
 // capacities scale with quality: caps = scaledCaps(q). Slot ranges come from slotRanges(caps).

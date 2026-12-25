@@ -1,7 +1,7 @@
 # Status
 _Update this file in every working session. Newest information wins over every other document._
 
-**Last updated:** 25 December 2026 · **Release:** 4.4 (title screen restyled, three looks, smooth sweep), live. `main` equals the live page
+**Last updated:** 25 December 2026 · **Release:** 4.5 (title: a city crossing by day; busier streets round the viewer), live. `main` equals the live page
 
 ## What is live
 | Page | Contents | Artifact id |

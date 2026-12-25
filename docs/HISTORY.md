@@ -11,6 +11,8 @@ Newest first. Add an entry for every release and every notable decision, includi
 
 **4.4, title restyled and smoothed.** The owner: concept "dead on", look "slightly strange", shadow "stuttery". Causes: the shadow chased a jumpy progress value while shaders compiled, and 2,000 canvas sprites per frame. Now WebGL, a creep while loading and an even sweep afterwards. People are recognisable from above mainly by their cast shadows. Three looks to choose from.
 
+**4.5, a real street.** The owner on the restyled title: "still doesn't look like a city... like a city street", then chose the daytime version. The square became a crossing with traffic and roofs. Also asked for more pedestrians and cars in the game without hurting performance: civilians were spread evenly over the whole map, so now they gather where the camera looks, and the caps rose by a fifth to a quarter.
+
 ## Release 4 (24 December 2026)
 **Asked for:** a settings menu reachable from the main menu and the game, a wider range of graphics presets with a couple of lower ones, and an optimisation pass by separate workers with a reviewer, without losing effects or density.
 **Built:** settings screen, presets `min` and `vlow`, army size as its own setting, adaptive half-size smoke, cheaper far shading, faster governor, view-culled buildings and props, a rehearsal battle in the worker while loading.
