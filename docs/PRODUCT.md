@@ -37,3 +37,5 @@ Its own product on the same city, away from the battle modes. The owner wants de
 - Setting up is the gameplay: gestures on the map and a few meaningful choices. Explicitly not wanted: a dial for every parameter.
 - Physically grounded but larger than life where it is fun to watch (the crash of the wave).
 - Interested in small disasters that run alongside big ones, and in fantastical ones.
+- **Effects must never hide the destruction** (said about the nuke's ground dust, holds for all disasters): keep dust and smoke open, thin and streaky, so that one always sees buildings break.
+- Many people in Disaster mode, far more than in battles: there is nothing in the sky to compete with.

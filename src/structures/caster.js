@@ -55,6 +55,6 @@ export class Caster {
     this.rn = r; this.fm.visible = r > 0; return [n, r]; }
   // building b now has a real mesh: its boxes only cast shadows from here on
   hide(b) { if (!METRO || this.hid[b]) return; this.hid[b] = 1; const a = this.at0[b], n = this.cnt0[b]; for (let i = 0; i < n; i++) this.bdat[(a + i) * 3] = -1; this.bbuf.addUpdateRange(a * 3, n * 3); this.bbuf.needsUpdate = true; }
-  unhide(b) { if (!this.hid[b]) return; this.hid[b] = 0; const a = this.at0[b], n = this.cnt0[b]; for (let i = 0; i < n; i++) this.bdat[(a + i) * 3] = b; this.bbuf.addUpdateRange(a * 3, n * 3); this.bbuf.needsUpdate = true; }
+  unhide(b) { if (!this.hid[b] || !this.R.left[b]) return; this.hid[b] = 0; const a = this.at0[b], n = this.cnt0[b]; for (let i = 0; i < n; i++) this.bdat[(a + i) * 3] = b; this.bbuf.addUpdateRange(a * 3, n * 3); this.bbuf.needsUpdate = true; }
   mark(a, n) { if (!n) return; this.buf.addUpdateRange(a * 8, n * 8); this.buf.needsUpdate = true; }
 }

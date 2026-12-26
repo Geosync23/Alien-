@@ -473,3 +473,6 @@ Expected and harmless:
 - Collision and ray casts use the straight cell grid, not the bent outline or the decorations.
 - The comment for `COLLAPSE` in `src/shared/const.js` does not mention the seventh field (storey of the cut), which the renderer uses.
 - Damaged gas stations and damaged bases have not been reviewed closely by eye.
+
+## Quick fall: when thousands come down at once
+Meshing a collapse (falling blocks, then rubble) takes 0.1 to 1 ms per building. When more than 30 wait or the building is over 1,100 m away, `StructureRenderer.quick` writes a negative start time into dyn texel 2 of that building (x direction, z = -(start + 1), w = mode x 1000 + height of the cut) and the vertex shader moves the mesh that is already there: 1 crumbles, 2 topples, 3 swept away by a blast. It ends as a low layer of tilted slabs until the queue delivers the rubble mesh, whose flip overwrites the texel. No falling blocks are meshed in that case. On the big maps the far box of the building is hidden at once. More than 160 texel updates in a frame become one upload of the whole texture. Tests: `test/dis_lag.mjs` (queue against simulation), `test/dis_fall.mjs` (close pictures while the front passes).
