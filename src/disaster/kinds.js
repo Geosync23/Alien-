@@ -29,3 +29,9 @@ export const SCENARIOS = [
   ['Bad luck', 'A quake, a fire, and a fast tornado to spread it', [['quake', 0, .1, { mag: 7.2, freq: 3, dur: 35 }, 0], ['tornado', -.3, 0, { ef: 3, speed: 28, twins: 1 }, 40]]],
   ['The last day', 'Everything', [['quake', .1, 0, { mag: 8, freq: 1, dur: 35 }, 0], ['tsunami', 0, 0, { height: 35, waves: 3, wide: 1 }, 30], ['tornado', -.3, -.3, { ef: 5, speed: 16, twins: 3 }, 50], ['nuke', .1, .1, { W: 300, air: 1 }, 130]]],
 ];
+/** what the readout says: stage key of the module -> title, text(item) */
+const kmh = v => Math.round(v * 3.6 / 10) * 10 + ' km/h';
+export const STAGES = {
+  tornado: { gather: ['The sky turns green', 'Warm air rises into a storm that has begun to turn.'], wall: ['A wall cloud lowers', 'It rotates slowly. Hail falls.'], dust: ['Dust on the ground', 'The wind is already there, the funnel is not.'], touch: ['Touchdown', i => `Wind ${kmh(i.wind || 0)}.`], mature: ['On the ground', i => `Wind ${kmh(i.wind || 0)}, ${km(i.width || 0)} wide.`], multi: ['Several funnels in one', i => `Wind ${kmh(i.wind || 0)}, ${km(i.width || 0)} wide.`], rope: ['It ropes out', 'Thinner, bent, and still dangerous.'], calm: ['Calm', 'Paper and shingles fall out of the sky.'], over: ['It is over', ''] },
+};
+export const stageText = it => { const s = STAGES[it.kind]?.[it.stage]; if (!s) return null; const f = v => typeof v === 'function' ? v(it) : v; let t = f(s[1]); if (it.kind === 'tornado' && it.water && /touch|mature|multi/.test(it.stage)) return ['Waterspout', t]; return [f(s[0]), t]; };

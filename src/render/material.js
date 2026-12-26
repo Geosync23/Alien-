@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { HALF, METRO } from '../shared/const.js';
 import { NLIGHT, NSHIP } from './env.js';
-import { DETAIL_GLSL } from './textures.js';
+import { DETAIL_GLSL } from './textures.js'; import { QUAKE_VERT, QUAKE_FRAG, POWERED } from '../disaster/quake/motion.js';
 // noiseL, fbmL: the same when the pixel covers f units of p. Detail finer than the pixel only flickers, its average costs no read
 const NOISE_L = `float noiseL(vec2 p,float f){ float k=smoothstep(1.3,.65,f); return k<=0.?.5:mix(.5,noise2(p),k); }
 float fbmL(vec2 p,float f){ float s=noiseL(p,f)*.5+noiseL(p*2.03+7.1,f*2.03)*.27; if(f<.63) return s+(noiseL(p*4.1+3.7,f*4.1)*.15+noiseL(p*8.3,f*8.3)*.08); return s+.115; }
@@ -26,7 +26,7 @@ float fbm2(vec2 p){return noise2(p)*.5+noise2(p*2.03+7.1)*.27+noise2(p*4.1+3.7)*
 export const ENV_PARS = `
 ${METRO ? '#define METRO 1' : ''}
 uniform float uPix,uTime,uNight,uFogDensity,uShadowOn,uShadowOn2,uShadowTexel,uShadowBias,uFieldOn,uCloudCover; uniform vec3 uSunDir,uSunColor,uSkyColor,uGroundColor,uFogColor,uFogSun,uCam; uniform int uLightN;
-uniform mat4 uShadowMat,uShadowMat2; uniform highp sampler2DShadow uShadowTex; uniform highp sampler2DShadow uShadowTex2; uniform vec4 uShadowInfo,uCloud,uSmoke,uLightMapXf,uFx; uniform vec4 uLightPos[${NLIGHT}]; uniform vec3 uLightCol[${NLIGHT}]; uniform vec4 uShip[${NSHIP}]; uniform vec4 uShipGlow[${NSHIP}]; ${METRO ? 'uniform vec4 uFieldXf,uScorchXf; uniform highp sampler2DArray uFieldTex; uniform mediump sampler2DArray uScorch;' : 'uniform sampler2D uScorch; uniform highp sampler2D uFieldTex;'} uniform highp sampler2D uLightMap; uniform sampler2D uCloudTex; uniform vec4 uWave,uDis0,uDis1,uDis2; uniform vec4 uBurst,uPlumeA[2],uPlumeB[2],uPlumeC[2]; uniform vec3 uBurstC;
+uniform mat4 uShadowMat,uShadowMat2; uniform highp sampler2DShadow uShadowTex; uniform highp sampler2DShadow uShadowTex2; uniform vec4 uShadowInfo,uCloud,uSmoke,uLightMapXf,uFx; uniform vec4 uLightPos[${NLIGHT}]; uniform vec3 uLightCol[${NLIGHT}]; uniform vec4 uShip[${NSHIP}]; uniform vec4 uShipGlow[${NSHIP}]; ${METRO ? 'uniform vec4 uFieldXf,uScorchXf; uniform highp sampler2DArray uFieldTex; uniform mediump sampler2DArray uScorch;' : 'uniform sampler2D uScorch; uniform highp sampler2D uFieldTex;'} uniform highp sampler2D uLightMap; uniform sampler2D uCloudTex; uniform vec4 uFlood,uWave,uDis0,uDis1,uDis2; uniform vec4 uBurst,uPlumeA[2],uPlumeB[2],uPlumeC[2]; uniform vec3 uBurstC;
 `;
 // Height fog (exact integral along the ray), warm scattering toward the sun, plus a low smoke layer that thickens as the city burns.
 const FOG_FN = `
@@ -113,14 +113,14 @@ export function makeWorldMaterial(o) {
 ${NOISE_GLSL}
 ${o.attributes || ''}
 ${io('out')}
-out vec3 vWP; out vec3 vWN; ${o.vertexPars || ''}
+out vec3 vWP; out vec3 vWN; ${depth ? 'const int uQn=0;' : QUAKE_VERT} ${o.vertexPars || ''}
 void main(){ vec3 p=position; vec3 n=normal; mat4 M=modelMatrix;
 #ifdef USE_INSTANCING
  M=M*instanceMatrix;
 #endif
- vec3 wp=(M*vec4(p,1.)).xyz; vec3 wn=normalize(mat3(M)*n); bool kill=false;
+ vec3 wp=(M*vec4(p,1.)).xyz; vec3 wn=normalize(mat3(M)*n); bool kill=false; vec3 qa=vec3(0.,-1e4,0.); vec4 qs=vec4(0.); /* earthquake: foot of a rigid thing; height above it, full height if it swings, building number + 1 */
  ${o.vertex || ''}
- vWP=wp; vWN=wn; gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.); if(kill) gl_Position=vec4(2.,2.,2.,1.); }`;
+ vWP=wp; vWN=wn; ${depth || o.name === 'water' ? '' : 'if(uQn>0) quake(wp,vWN,qa,qs); /* only the picture moves: light and patterns stay with the place */'} gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.); if(kill) gl_Position=vec4(2.,2.,2.,1.); }`;
   const u = { ...env.u, ...(o.uniforms || {}) }; const defines = { NLIGHTS: env.quality.lights, ...(env.quality.name === 'low' ? { CHEAP: 1 } : {}), ...(env.quality.lite ? { LITE: env.quality.lite } : {}), ...(o.defines || {}) };
   const m = new THREE.ShaderMaterial({ name: o.name || 'world', glslVersion: THREE.GLSL3, uniforms: u, defines, side: o.side ?? THREE.FrontSide, vertexShader: vs(false), fragmentShader: `precision highp float; precision highp int;
 ${ENV_PARS}
@@ -129,11 +129,12 @@ in vec3 vWP; in vec3 vWN;
 ${LIGHT_GLSL}
 ${DETAIL_GLSL}
 ${io('in')}
- layout(location=0) out vec4 outColor; ${o.fragmentPars || ''}
+ layout(location=0) out vec4 outColor; ${POWERED.test(o.name) ? QUAKE_FRAG : ''} ${o.fragmentPars || ''}
 void main(){ vec3 wpos=vWP; Surface s; s.albedo=vec3(.6); s.emissive=vec3(0.); s.rough=.8; s.metal=0.; s.ao=1.; s.alpha=1.; s.scorch=1.;
  s.normal=${o.flat ? 'normalize(cross(dFdx(vWP),dFdy(vWP)))' : 'normalize(vWN)'}; ${o.side === THREE.DoubleSide && !o.flat ? 'if(!gl_FrontFacing) s.normal=-s.normal;' : ''}
  ${o.surface || ''}
- ${o.scorch === false ? '' : `if(uDis0.w>0.){ vec3 l=uDis0.xyz-wpos; float d=length(l.xz),f=smoothstep(.0,.45,dot(s.normal,normalize(l)))*smoothstep(uDis0.w,uDis0.w*.45,d),n=noise2(wpos.xz*.31+wpos.y*.23),e=max(s.normal.y,0.); ${o.name === 'fx-debris' ? '' : 's.emissive*=smoothstep(uDis1.x*.94,uDis1.x+1.,d+n*30.);'} s.albedo*=1.-uDis1.y*f*(.45+.4*n); s.emissive+=vec3(1.5,.36,.05)*uDis1.z*f*f*(1.-.93*e)*smoothstep(.35,.95,n); s.albedo=mix(s.albedo,vec3(.33,.315,.295),uDis2.x*e*smoothstep(.2,.8,n+.25)*.8); s.albedo*=1.-.5*uDis1.w*e; s.rough=mix(s.rough,.22,uDis1.w*e*smoothstep(.35,.7,n)); } { vec4 sc=scorchAt(wpos.xz); float k=sc.r*s.scorch; s.albedo=mix(s.albedo,vec3(.022,.02,.019)+s.albedo*.12,min(k,.93)); s.albedo=mix(s.albedo,vec3(.42,.38,.34),sc.b*.55*s.scorch*clamp(s.normal.y*.6+.4,0.,1.)); s.rough=mix(s.rough,1.,k); s.emissive*=1.-min(k*1.2,1.); if(sc.g>.004) s.emissive+=vec3(2.5,.56,.08)*pow(sc.g,1.5)*s.scorch*smoothstep(.62,1.05,noise2(wpos.xz*.21+wpos.y*.3)*.62+noise2(wpos.xz*1.3-wpos.y)*.38+noise2(wpos.xz*5.7)*.22)*(.75+.25*sin(uTime*2.3+wpos.x*.7+wpos.z*.5)); }`}
+ ${POWERED.test(o.name) ? 'if(uQn>0) s.emissive*=q_power(wpos.xz);' : ''}
+ ${o.scorch === false ? '' : `if(uDis0.w>0.){ vec3 l=uDis0.xyz-wpos; float d=length(l.xz),f=smoothstep(.0,.45,dot(s.normal,normalize(l)))*smoothstep(uDis0.w,uDis0.w*.45,d),n=noise2(wpos.xz*.31+wpos.y*.23),e=max(s.normal.y,0.); ${o.name === 'fx-debris' ? '' : 's.emissive*=smoothstep(uDis1.x*.94,uDis1.x+1.,d+n*30.);'} s.albedo*=1.-uDis1.y*f*(.45+.4*n); s.emissive+=vec3(1.5,.36,.05)*uDis1.z*f*f*(1.-.93*e)*smoothstep(.35,.95,n); s.albedo=mix(s.albedo,vec3(.33,.315,.295),uDis2.x*e*smoothstep(.2,.8,n+.25)*.8); s.albedo*=1.-.5*uDis1.w*e; s.rough=mix(s.rough,.22,uDis1.w*e*smoothstep(.35,.7,n)); } { vec4 sc=scorchAt(wpos.xz); if(uFlood.y>0.&&sc.a<.995){ float fl=(1.-sc.a)*80.,n=noise2(wpos.xz*.37+wpos.y*.31),w=uFlood.y*smoothstep(.3,-.3,wpos.y-fl+(n-.5)*.9),e=clamp(s.normal.y,0.,1.); s.albedo=mix(s.albedo,mix(vec3(.07,.052,.034),vec3(.15,.118,.08),n),w*mix(.5+.3*n,.6+.38*n,e)); s.rough=mix(s.rough,.3+.4*n,w*.8); s.emissive*=1.-w; } float k=sc.r*s.scorch; s.albedo=mix(s.albedo,vec3(.022,.02,.019)+s.albedo*.12,min(k,.93)); s.albedo=mix(s.albedo,vec3(.42,.38,.34),sc.b*.55*s.scorch*clamp(s.normal.y*.6+.4,0.,1.)); s.rough=mix(s.rough,1.,k); s.emissive*=1.-min(k*1.2,1.); if(sc.g>.004) s.emissive+=vec3(2.5,.56,.08)*pow(sc.g,1.5)*s.scorch*smoothstep(.62,1.05,noise2(wpos.xz*.21+wpos.y*.3)*.62+noise2(wpos.xz*1.3-wpos.y)*.38+noise2(wpos.xz*5.7)*.22)*(.75+.25*sin(uTime*2.3+wpos.x*.7+wpos.z*.5)); }`}
  vec3 c=applyFog(shade(s,wpos),wpos); outColor=vec4(min(c,vec3(60.)),s.alpha); }` });
   m.userData.depth = new THREE.ShaderMaterial({ name: (o.name || 'world') + '-depth', glslVersion: THREE.GLSL3, uniforms: u, defines, side: o.shadowSide ?? THREE.DoubleSide, vertexShader: vs(true), colorWrite: false,
     fragmentShader: `precision highp float; precision highp int; ${o.depthDiscard ? NOISE_GLSL + io('in') + 'in vec3 vWP;' + (o.fragmentPars || '') : ''} layout(location=0) out vec4 o_; void main(){ ${o.depthDiscard || ''} o_=vec4(1.); }` });

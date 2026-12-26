@@ -1,7 +1,7 @@
 // Shared render environment: uniforms every world material uses, dynamic lights, scorch map, quality.
 import * as THREE from 'three';
 import { HALF, WORLD, METRO } from '../shared/const.js';
-import { noiseTexture } from './noise.js';
+import { noiseTexture } from './noise.js'; import { NQ, NF } from '../disaster/quake/motion.js';
 // id = the preset the player picked; name = the detail tier that tables across the renderer are keyed by (low, med, high, ultra). The two lightest presets share the low tier
 // and cut further through their own numbers. `units` is only the DEFAULT army size of a preset: the player may choose army size separately (ARMY, main.js).
 export const PRESETS_ORDER = ['min', 'vlow', 'low', 'med', 'high', 'ultra'];
@@ -44,9 +44,11 @@ export function createEnv(quality) {
     uFx: { value: new THREE.Vector4(1, 1, 0, 0) },                         // x glossy skyline/cloud reflections, y soft shadow filter: governor switches
     uPart: { value: 0 }, /* 0 all particles, 1 only smoke, 2 only sparks and flashes, 3 and 4 the same with flames counted as sparks: see softfx.js */
     uDis0: { value: new THREE.Vector4() }, uDis1: { value: new THREE.Vector4() }, uDis2: { value: new THREE.Vector4() }, // disaster mode, all 0 in battle. 0: burst point, reach of its heat (0 = off). 1: radius without power, charred sides, glow of heated sides, wet. 2: x ash on the ground
+    uFlood: { value: new THREE.Vector4() }, // tsunami: x how far the sea has gone out, m (the bed is drawn that deep), y strength of mud below the flood mark, which the scorch map carries in alpha (1 = never flooded, 80 m of height to 0)
     uWave: { value: new THREE.Vector4(0, 0, -1, 0) }, // blast front: x, z, radius(-1 none), intensity
   };
   /* disaster mode (disaster/nuke/cloud.js): the burst as a lamp (xyz, w = distance of half light, 0 = off) and its colour; two mushroom clouds as shade: A foot xyz + stem radius, B middle of the head + radius, C half height, density of head, of stem */ u.uBurst = { value: new THREE.Vector4(0, 0, 0, 0) }; u.uBurstC = { value: new THREE.Vector3() }; for (const k of ['uPlumeA', 'uPlumeB', 'uPlumeC']) u[k] = { value: [new THREE.Vector4(), new THREE.Vector4()] };
+  /* earthquake (disaster/quake/motion.js), uQn 0 = none: nothing of it is computed */ { const V = n => ({ value: Array.from({ length: n }, () => new THREE.Vector4()) }); Object.assign(u, { uQn: { value: 0 }, uQA: V(NQ), uQB: V(NQ), uQC: V(NQ), uQF: V(NF), uQG: V(NF), uQS: { value: new THREE.Vector2() }, uQT: { value: white }, uQP: { value: new THREE.Vector4(0, 0, 1, 0) }, uQL: { value: new THREE.Vector2() } }); }
   const env = { u, quality, white, _l: [],
     // transient light: used by explosions, beams, etc. life<=0 = this frame only
     addLight(x, y, z, radius, r, g, b, life = .25) { if (this._l.length > 420) { let m = 0; for (let i = 1; i < this._l.length; i++) if (this._l[i].p < this._l[m].p) m = i; this._l.splice(m, 1); } this._l.push({ x, y, z, radius, r, g, b, life, t: 0, p: 0 }); },
@@ -75,7 +77,7 @@ export class Scorch {
     this.a = new THREE.InstancedBufferAttribute(new Float32Array(this.MAX * 3), 3); this.b = new THREE.InstancedBufferAttribute(new Float32Array(this.MAX * 3), 3); g.setAttribute('aP', this.a); g.setAttribute('aC', this.b);
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor, blendEquation: THREE.AddEquation,
       vertexShader: `in vec3 aP; in vec3 aC; out vec2 vU; out vec3 vC; out vec2 vW; void main(){ vU=position.xy; vC=aC; vec2 w=aP.xy+position.xy*aP.z; vW=w; gl_Position=vec4(w/${HALF.toFixed(1)},0.,1.); }`,
-      fragmentShader: `in vec2 vU; in vec3 vC; in vec2 vW; out vec4 o; float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);} void main(){ float d=length(vU)+ (n(vW*.13)-.5)*.5+(n(vW*.41)-.5)*.3; float a=1.-smoothstep(.35,1.,d); o=vec4(vC*a,1.); }` }));
+      fragmentShader: `in vec2 vU; in vec3 vC; in vec2 vW; out vec4 o; float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);} void main(){ float d=length(vU)+ (n(vW*.13)-.5)*.5+(n(vW*.41)-.5)*.3; float a=1.-smoothstep(.35,1.,d); o=vec4(vC*a,0.); }` }));
     this.mesh.frustumCulled = false; this.scene.add(this.mesh);
     this.fade = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.ReverseSubtractEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { d: { value: new THREE.Vector3() } }, vertexShader: `void main(){gl_Position=vec4(position.xy,0.,1.);}`, fragmentShader: `uniform vec3 d; out vec4 o; void main(){o=vec4(d,0.);}` }));
     this.fade.frustumCulled = false; this.fs = new THREE.Scene(); this.fs.add(this.fade); this.t = 0; this.G = 4; this.hot = new Float32Array(this.G * this.G); this.age = new Float32Array(this.G * this.G); this.tile = 0; this.sz = size; env.u.uScorch.value = this.rt.texture; this.clear(); }

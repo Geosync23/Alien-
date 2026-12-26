@@ -20,7 +20,7 @@ export const vertex = `
   l=Q+o*sh; if(sh<=0.) kill=true; }
  else if(kd==26){ float w=aN.w/255.; l.z+=sin(w*7.-uTime*6.)*.45*w; l.y-=.5*w*w; }
  else if(D2.x>0.&&(kd==10||(aD.w>0.&&(kd==9||kd==16||kd==8||kd==0)&&aN.w>139.&&aN.w<142.))){ float gr=smoothstep(0.,2.4,uClk-D2.x); l.y-=(1.-gr)*(aD.w/16.+1.2); }
- float cr=cos(B0.w), sr=sin(B0.w); wp=vec3(B0.x+l.x*cr+l.z*sr,B0.y+l.y,B0.z-l.x*sr+l.z*cr); wn=vec3(ln.x*cr+ln.z*sr,ln.y,-ln.x*sr+ln.z*cr);`;
+ float cr=cos(B0.w), sr=sin(B0.w); wp=vec3(B0.x+l.x*cr+l.z*sr,B0.y+l.y,B0.z-l.x*sr+l.z*cr); wn=vec3(ln.x*cr+ln.z*sr,ln.y,-ln.x*sr+ln.z*cr); if(uQn>0){ qa=B0.xyz; qs=vec4(max(l.y,0.),texelFetch(uBld,sc+ivec2(1,0),0).z,float(b)+1.,0.); }`;
 // distant buildings: caster boxes (cM, cP) with the building id, ridge height and windowless sides in cB. Feeds the same surface code
 export const farAttributes = `in vec4 cM; in vec4 cP; in vec3 cB;`;
 // far view, metres: roofs flatten into one shaded quad over FLAT, every second small house fades out (its partner grows a little) over THIN
@@ -33,7 +33,7 @@ export const farVertex = `
  float ph=p.y>1.5?cP.w+cB.y*mix(1.,.45,fl):p.y>.5?cP.w+cB.y*.45*fl:cP.w*p.y; wp=vec3(cP.x+cM.x*p.x+cM.z*p.z,cP.y+ph,cP.z+cM.y*p.x+cM.w*p.z); bool roof=n.y>.5; vec2 fold=normalize(vec2(length(cM.zw),cB.y)); bool quad=roof&&abs(n.z)<.5&&cB.y>0.; vec3 ln=n; if(roof) ln=cB.y>0.?vec3(0.,fold.x,(quad?p.z:n.z)*fold.y):vec3(0.,1.,0.);
  vec3 hx=vec3(cM.x,0.,cM.y)/max(length(cM.xy),.01), hz=vec3(cM.z,0.,cM.w)/max(length(cM.zw),.01); wn=hx*ln.x+vec3(0.,ln.y,0.)+hz*ln.z; float cr=cos(B0.w), sr=sin(B0.w); vec3 d=wp-B0.xyz; vL=vec3(d.x*cr-d.z*sr,d.y,d.x*sr+d.z*cr); vLN=vec3(wn.x*cr-wn.z*sr,wn.y,wn.x*sr+wn.z*cr);
  if(tag>3){ float th=smoothstep(${THIN[0]}.,${THIN[1]}.,distance(uCam,B0.xyz)); if(tag<8){ wp=B0.xyz+d*(1.-th); if(th>=1.) kill=true; } else wp.xz=B0.xz+d.xz*(1.+.3*th); }
- vB=b; vK=roof?(cB.y>0.?(sty==8?3:4):1):0; vA=vec3(sty==8&&roof?.78:!roof&&(bl==3||(bl==1&&abs(vLN.x)>.7))?.004:0.,0.,0.); if(quad){ vK|=64; vA.z=fold.y; } vCh=0.; vHot=vec2(0.);`;
+ vB=b; vK=roof?(cB.y>0.?(sty==8?3:4):1):0; vA=vec3(sty==8&&roof?.78:!roof&&(bl==3||(bl==1&&abs(vLN.x)>.7))?.004:0.,0.,0.); if(quad){ vK|=64; vA.z=fold.y; } vCh=0.; vHot=vec2(0.); if(uQn>0){ qa=B0.xyz; qs=vec4(max(wp.y-B0.y,0.),texelFetch(uBld,sc+ivec2(1,0),0).z,float(b)+1.,0.); }`;
 export const fragmentPars = `uniform float uClk; uniform highp sampler2D uBld;
 float puls(float x,float a,float b,float w){ float k=b-a; vec2 e=vec2(x-w*.5,x+w*.5); vec2 i=floor(e)*k+clamp(fract(e)-a,0.,k); return clamp((i.y-i.x)/w,0.,1.); }
 float lin(float x,float w,float px){ float d=abs(fract(x+.5)-.5); return 1.-smoothstep(w,w+px,d); }
