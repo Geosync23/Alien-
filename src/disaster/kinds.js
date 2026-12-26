@@ -1,10 +1,10 @@
 // What the player can set for each disaster, in words and gestures. The only place that knows labels, ranges and what is drawn on the map before it starts. At most two sliders and two or three choices per kind: that is a rule (docs/DISASTER.md).
-import { YIELD } from './nuke/burst.js'; import { rangeOf, bestHeight, heatRange, ignition } from './nuke/physics.js';
+import { YIELD } from './nuke/burst.js'; import { rangeOfShake } from './quake/motion.js'; import { rangeOf, bestHeight, heatRange, ignition } from './nuke/physics.js';
 export const km = m => m < 950 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(m < 9950 ? 1 : 0) + ' km', pick = (T, v) => T.find(t => v < t[0])[1];
 const kt = W => W < 1 ? Math.round(W * 1000) + ' tons' : W < 1000 ? (W < 10 ? +W.toFixed(1) : Math.round(W)) + ' kilotons' : +(W / 1000).toFixed(1) + ' megatons', two = v => { const m = Math.pow(10, Math.floor(Math.log10(v)) - 1); return Math.round(v / m) * m; };
 export const EFW = [[29, 38], [38, 49], [49, 60], [60, 74], [74, 89], [89, 115]]; // m/s, enhanced Fujita scale
 export const LEAD = { none: 0, short: 18, full: 55 };
-/** ground motion in g by distance, only for the rings before the start; the simulation has its own, finer law */ export const shakeRange = (mag, g) => { const a = Math.pow(10, .5 * (mag - 6)) * .62, r = a / g; return Math.max(0, Math.min(40000, (r * 5200) - 1500)); };
+const shakeRange = (mag, g) => rangeOfShake(mag, g);
 const box = (d, o = {}) => ({ d, ...o });
 export const KINDS = {
   nuke: { name: 'Nuke', go: 'Launch', hint: 'Tap the city to choose the target', def: { W: YIELD.def, air: 1 },
@@ -32,6 +32,7 @@ export const SCENARIOS = [
 /** what the readout says: stage key of the module -> title, text(item) */
 const kmh = v => Math.round(v * 3.6 / 10) * 10 + ' km/h';
 export const STAGES = {
+  quake: { signs: ['Strange signs', 'Birds leave the trees. Small tremors.'], p: ['A first jolt', 'The fast waves arrive. The strong ones are on their way.'], waves: ['The ground rolls', i => `Waves ${km(i.front || 0)} from the epicenter.`], peak: ['Strong shaking', i => `Intensity ${Math.round(i.mmi || 0)} of 12.`], fading: ['The shaking fades', i => `Highest intensity ${Math.round(i.top || 0)} of 12.`], lull: ['Waiting', i => i.left ? 'Weakened buildings stand on luck.' : ''], aftershock: ['Aftershock', i => `Magnitude ${(i.last || 0).toFixed(1)}. Weakened buildings fall.`], over: ['It is over', i => i.shocks ? `${i.shocks} aftershocks.` : ''] },
   tornado: { gather: ['The sky turns green', 'Warm air rises into a storm that has begun to turn.'], wall: ['A wall cloud lowers', 'It rotates slowly. Hail falls.'], dust: ['Dust on the ground', 'The wind is already there, the funnel is not.'], touch: ['Touchdown', i => `Wind ${kmh(i.wind || 0)}.`], mature: ['On the ground', i => `Wind ${kmh(i.wind || 0)}, ${km(i.width || 0)} wide.`], multi: ['Several funnels in one', i => `Wind ${kmh(i.wind || 0)}, ${km(i.width || 0)} wide.`], rope: ['It ropes out', 'Thinner, bent, and still dangerous.'], calm: ['Calm', 'Paper and shingles fall out of the sky.'], over: ['It is over', ''] },
 };
 export const stageText = it => { const s = STAGES[it.kind]?.[it.stage]; if (!s) return null; const f = v => typeof v === 'function' ? v(it) : v; let t = f(s[1]); if (it.kind === 'tornado' && it.water && /touch|mature|multi/.test(it.stage)) return ['Waterspout', t]; return [f(s[0]), t]; };

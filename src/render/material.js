@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { HALF, METRO } from '../shared/const.js';
 import { NLIGHT, NSHIP } from './env.js';
-import { DETAIL_GLSL } from './textures.js'; import { QUAKE_VERT, QUAKE_FRAG, POWERED } from '../disaster/quake/motion.js';
+import { DETAIL_GLSL } from './textures.js'; import { quakeVert, QUAKE_FRAG, POWERED } from '../disaster/quake/motion.js';
 // noiseL, fbmL: the same when the pixel covers f units of p. Detail finer than the pixel only flickers, its average costs no read
 const NOISE_L = `float noiseL(vec2 p,float f){ float k=smoothstep(1.3,.65,f); return k<=0.?.5:mix(.5,noise2(p),k); }
 float fbmL(vec2 p,float f){ float s=noiseL(p,f)*.5+noiseL(p*2.03+7.1,f*2.03)*.27; if(f<.63) return s+(noiseL(p*4.1+3.7,f*4.1)*.15+noiseL(p*8.3,f*8.3)*.08); return s+.115; }
@@ -113,7 +113,7 @@ export function makeWorldMaterial(o) {
 ${NOISE_GLSL}
 ${o.attributes || ''}
 ${io('out')}
-out vec3 vWP; out vec3 vWN; ${depth ? 'const int uQn=0;' : QUAKE_VERT} ${o.vertexPars || ''}
+out vec3 vWP; out vec3 vWN; ${depth ? 'const int uQn=0;' : quakeVert(/^struct/.test(o.name))} ${o.vertexPars || ''}
 void main(){ vec3 p=position; vec3 n=normal; mat4 M=modelMatrix;
 #ifdef USE_INSTANCING
  M=M*instanceMatrix;
