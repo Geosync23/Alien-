@@ -1,12 +1,28 @@
 # Disaster mode
-A second product on the same city: no aliens, no armies, only the city and what happens to it. First disaster: a nuclear burst, meant as a **simulation**, not a movie bomb. Tsunami, tornado and earthquake follow later. The alien game's nuke (`src/fx/nuke.js`, `ships.js`) is separate and stays separate.
+A second product on the same city: no aliens, no armies, only the city and what happens to it. The owner wants each disaster to be a **simulator** in its own right (depth, stages, run-up, long aftermath), a little larger than life where it is fun to watch, freely **combined**, with the interactivity in setting it up: a few meaningful controls, never a wall of sliders. Disasters are thrown in at any time from buttons at the bottom of the screen, also while others run; planning a scenario beforehand is optional. Kinds: `nuke`, `tsunami`, `tornado`, `quake`. The alien game's nuke is separate.
 
+## The hub
+`src/disaster/sim.js` (worker) owns clock, items, fires (`fire.js`), people and cars (`actors.js`) and the shared fields; the interface of a kind's module is described at the top of that file. `src/disaster/view.js` (page) owns the state `S` and loads the parts (`PARTS`) of a kind when it is first chosen. Time: an item's `t` is negative during its run-up (`lead` seconds), 0 = it strikes. `{cmd:'skip'}` jumps the run-up to 4 s before.
+| Kind | Start command, besides `x, z, lead?, delay?` |
+|---|---|
+| nuke | `W` kilotons, `hob` 'air' or metres. x, z = target |
+| tsunami | `height` 3 to 60 m at the shore, `waves` 1 to 5, `wide` 0 (focused on x, z) to 1 (the whole coast). x, z = where on the coast it hits hardest (any point: nearest shore is used) |
+| tornado | `ef` 0 to 5, `x2, z2` end of the path, `speed` m/s of travel, `twins` 1 to 3 funnels. x, z = touchdown |
+| quake | `mag` 5 to 9.5, `freq` 0.3 (slow roll) to 5 Hz (fast rattle), `dur` seconds of strong shaking, `after` aftershocks 0 or 1. x, z = epicentre |
+
+**Fields** tie the kinds together: `hub.sample(x, z, o)` in the worker and `D.sample(x, z, o, y)` on the page give wind, water depth, level and velocity, and shaking at a place, summed over everything that runs. People, cars, fires and loose bodies only ask the fields, never a particular disaster. Water puts fires out, shaking breaks gas lines, wind drives flames and bends smoke, a tornado over water becomes a waterspout, a shaken building falls to a smaller wave.
+**Buildings** are damaged through `w.destruct` (docs/STRUCTURES.md): `explode`, `_shear`, `collapse(b, fail, topple, dx, dz, delay)`, `vaporise`, `hurtSeg`; `D.alive[b]`, `D.orig[b]`. Landmarks through `w.landmarks.hit(x, y, z, r, power)`. Keep under 6000 events and about 6 ms per tick on this machine; spread work over ticks.
+**Bulk data** (water surface and the like): the module's `bulk(out)` puts `{data: TypedArray, ...}` into `out`; it is transferred with the snapshot and handed to every part's `bulk(o)`. At most 2 MB per update and 10 updates a second.
+**Shared graphics cost** on medium for one kind at its worst: 25 draws, 400k triangles, 5 ms, 40 MB; two kinds at once must still run.
+
+# The nuclear burst
 ## Parts
 | File | Side | Role |
 |---|---|---|
 | `src/disaster/nuke/physics.js` | both | every law: overpressure, front, wind, heat, fireball, cloud, crater. From Glasstone & Dolan 1977, checked by `test/dis_physics.mjs` |
 | `src/disaster/nuke/burst.js` | both | `burstOf()`: all derived numbers of one burst; registers its shock front |
-| `src/disaster/sim.js` | worker | `Disaster`: damage by overpressure and building type, fire grid, firestorm, late collapses, clock and time-lapse |
+| `src/disaster/nuke/sim.js` | worker | `NukeSim`: damage by overpressure and building type, heat, gas explosions |
+| `src/disaster/fire.js` | worker | `Fire`: fire grid, firestorm, burning buildings; used by every kind |
 | `src/disaster/view.js` | page | `DisasterView`: shared state `S`, loads and drives the parts |
 | `src/disaster/nuke/cloud.js` | page | `Cloud`: fireball, condensation, mushroom cloud, light on the scene and sky |
 | `src/disaster/nuke/ground.js` | page | `Ground`: heat, shock front on the ground, fires, smoke, fallout, rain |
@@ -38,7 +54,7 @@ Real test films are the reference, not game explosions. Scale is what must be fe
 Phone, medium quality: all disaster drawing at most 5 ms of graphics time, at most 25 draw calls, 350k triangles, 40 MB. Ray marching only into a small target of fixed size, never at screen resolution. Shader rules of `CLAUDE.md` apply. Presets below medium must cut steps and resolution, not the effect.
 
 ## Commands
-`{cmd:'disaster', kind:'nuke'}` starts the mode, `{cmd:'detonate', x, z, W, hob:'air'|metres}`, `{cmd:'warp', v}` with 0 = automatic, 1, 4, 12, 30.
+`{cmd:'disaster'}` starts the mode, `{cmd:'start', kind, x, z, ...}` starts a disaster, `{cmd:'detonate', x, z, W, hob:'air'|metres}` is a nuke without run-up, `{cmd:'skip'}`, `{cmd:'warp', v}` with 0 = automatic, 1, 4, 12, 30.
 
 ## Tests
 - `node test/dis_physics.mjs` model against the book.
@@ -147,6 +163,7 @@ Measured for 1, 100, 1000 kt at 0.8, 3, 9 km, burst at best height, listener 60 
 
 ## Simulation (`src/disaster/sim.js`)
 - **Entry:** `World._command` offers every command to `Disaster.command` first; while the mode is on, battle commands are swallowed. `World.step` calls `tick` after everything else, so its events reach the same snapshot.
+- Damage lives in `nuke/sim.js`, fire in `fire.js`, clock in `sim.js`.
 - **Front:** `burstOf` stores `front(t)` in `FRONTS` (`shared/const.js`) under the duration as a 32-bit float. `blastRadius(t, R, dur)` looks there first, so trees, bridges, landmarks, people and camera all follow the physical front without knowing. `EV.BLASTWAVE` carries `d = 1`; the battle effects, sound, lens effect and film camera skip such waves.
 - **Damage:** `STRONG` = pressure in psi at which half the buildings of a style fall, times 0.72 to 1.28 by chance. Ratio r = pressure / strength: above 4.2 (or inside the fireball) gone; above 1 falls, away from the burst; above 0.46 loses its near side and may fall within 40 s; above 0.2 scars. Below an air burst stout frames are 1.6 times stronger.
 - **Fire:** grid of 128 x 128. Heat above `ignition(W)` and broken gas lines light it, it grows with an e-folding of 95 s, eats its fuel in about 20 minutes, jumps to neighbours downwind. `storm` rises when more than about 1 km2 burns after 7 minutes. `_gut` lets burning buildings lose floors and fall.
