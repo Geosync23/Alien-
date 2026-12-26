@@ -1,0 +1,3 @@
+import { overpressure, windSpeed, pushTime } from '../nuke/physics.js';
+/** wind behind the front of the big one at (x, z), added to o. b: burstOf() with .t. Both sides use it */
+export function blast(b, x, z, o) { const dx = x - b.x, dz = z - b.z, d = Math.hypot(dx, dz) + 1, a = b.t - b.arrival(d); if (a < 0) return; const q = overpressure(d, b.W, b.hob); if (q < .4) return; const T = pushTime(q, b.W); if (a > T * 3.5) return; const v = Math.min(140, windSpeed(q)) * (a < T ? 1 - a / T : -.22 * Math.sin((a - T) / (T * 2.5) * 3.1416)); o.wx += dx / d * v; o.wz += dz / d * v; if (a < T) o.wy += v * .12; }

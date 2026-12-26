@@ -22,7 +22,7 @@ All recordings in `assets/disaster-sound.mp3` come from freesound.org. Each sour
 | rain | heavy_rain_outside | Gustavo_C | https://freesound.org/people/Gustavo_C/sounds/768870/ |
 
 ## Second set: `assets/disaster-sound2.mp3`
-Same source, same licence statement on each page (Creative Commons 0), read on 26 December 2026, cut by `tools/disaster_sound.py <originals> 2`. `drain` and `rattle` are two recordings laid over each other.
+Same source, same licence statement on each page (Creative Commons 0), read on 26 December 2026, cut by `tools/disaster_sound.py <originals> 2`. `drain`, `rattle` and `feet` are two recordings laid over each other. Of `sonic` only the 1.6 s of the double boom are used.
 
 | Piece | Title | Author | Page |
 |---|---|---|---|
@@ -49,3 +49,11 @@ Same source, same licence statement on each page (Creative Commons 0), read on 2
 | rattle | Cup shelf rattling | nick121087 | https://freesound.org/people/nick121087/sounds/232244/ |
 | rattle | Glassware rattle and shake movement.wav | khenshom | https://freesound.org/people/khenshom/sounds/540904/ |
 | motor | Motors_Large_Trash_Compactor | SoundsofTheMachine | https://freesound.org/people/SoundsofTheMachine/sounds/790822/ |
+| sonic | Sonic boom from Falcon 9 rocket landing | g0ggs | https://freesound.org/people/g0ggs/sounds/668561/ |
+| splash1 | WATRSpls_Big Ice Piece Drop On Water In The Woods_Jaku5.wav | jakubp.jp | https://freesound.org/people/jakubp.jp/sounds/560886/ |
+| engine | Distant ambulance & fire truck sirens (Germany) | Breviceps | https://freesound.org/people/Breviceps/sounds/535776/ |
+| blaze | Ambiance_Fire_Bushes_Loop_Stereo.wav | Nox_Sound | https://freesound.org/people/Nox_Sound/sounds/564621/ |
+| plane | G02-03-Radial Engine Biplane Zooms By.wav | craigsmith | https://freesound.org/people/craigsmith/sounds/437726/ |
+| feet | Group running on dirt.mp3 | dlanders | https://freesound.org/people/dlanders/sounds/508410/ |
+| feet | Running.wav | kasjura | https://freesound.org/people/kasjura/sounds/612143/ |
+| murmur | Outdoors Walla | IENBA | https://freesound.org/people/IENBA/sounds/834339/ |

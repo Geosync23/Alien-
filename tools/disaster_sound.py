@@ -14,10 +14,11 @@ SHOTS = {
 LOOPS = { 'fire': ('483323', 46, 9, 2), 'crackle': ('513280', 0, 10, .6), 'gust': ('876000', 1, 13, 2.5), 'howl': ('573194', 60.3, 10.5, 1.5), 'rain': ('768870', 4, 8, 1.2) }
 SHOTS2 = {
  'wave1': ('543819', 47, 7, .05, 2), 'wave2': ('543819', 19, 6, .3, 2), 'wood1': ('869103', 2, 6.3, .02, .8), 'wood2': ('438343', 20.8, 3.6, .02, .8), 'carhit': ('329516', 0, 1.6, .001, .6), 'carcrash': ('675916', 7, 5.4, .1, 1.2),
- 'alarm1': ('588245', .5, 8, .05, .1), 'alarm2': ('383219', 5, 8, .05, .1), 'alarm3': ('758185', 28.5, 8, .05, .1), 'debris2': ('703247', 0, 3.4, .001, .8), 'concrete': ('321478', 0, .8, .001, .2), 'creak': ('698824', 59, 8, .02, .5), 'steam': ('457294', 6.6, 8, .1, 1.5), 'bricks': ('716255', 10, 6.5, .1, .8) }
+ 'alarm1': ('588245', .5, 8, .05, .1), 'alarm2': ('383219', 5, 8, .05, .1), 'alarm3': ('758185', 28.5, 8, .05, .1), 'debris2': ('703247', 0, 3.4, .001, .8), 'concrete': ('321478', 0, .8, .001, .2), 'creak': ('698824', 59, 8, .02, .5), 'steam': ('457294', 6.6, 8, .1, 1.5), 'bricks': ('716255', 10, 6.5, .1, .8), 'sonic': ('668561', 1.85, 1.6, .01, .7), 'splash1': ('560886', .95, 1.5, .01, .5), 'engine': ('535776', 0, 10, .8, 3) }
 # a list of sources is laid over each other: (id, start, share); last number: high-pass
 LOOPS2 = { 'torrent': ('379905', 5, 8, 1.5), 'drain': ([('438835', 30, .6), ('184304', 9.5, 1)], 0, 7.5, 1.2), 'shingle': ('543819', 4.8, 6, 1.6), 'drip': ('162116', 28, 9, .6), 'freight': ('637569', 24, 8, 1.5), 'hail': ('162213', 4, 7, 1),
- 'foil': ('620605', 12, 8, 1.5, 420), 'rattle': ([('232244', 18.5, .6), ('540904', 5, 1)], 0, 7, 1), 'motor': ('790822', 13, 7, 1) }
+ 'foil': ('620605', 12, 8, 1.5, 420), 'rattle': ([('232244', 18.5, .6), ('540904', 5, 1)], 0, 7, 1), 'motor': ('790822', 13, 7, 1),
+ 'blaze': ('564621', .5, 8, 1.5), 'plane': ('437726', 26, 7, 1.2), 'feet': ([('508410', 3.2, 1), ('612143', .3, .5)], 0, 4, .6), 'murmur': ('834339', 9, 9, 1.5) }
 TWO = len(sys.argv) > 2 and sys.argv[2] == '2'
 if TWO: SHOTS, LOOPS = SHOTS2, LOOPS2
 def load(i, a, d): return np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', 'file:' + os.path.join(SRC, i + '.mp3'), '-ac', '1', '-ar', str(R), '-f', 'f32le', '-'], capture_output=True, check=True).stdout, np.float32)[int(a * R):int((a + d) * R)].astype(float)
@@ -34,7 +35,7 @@ def put(name, x, loop, pad):
 for n, (i, a, d, fi, fo) in SHOTS.items():
     x = hp(load(i, a, d)); t = np.arange(len(x)) / R; put(n, x * np.minimum(1, t / fi) * np.clip((len(x) / R - t) / fo, 0, 1) ** 1.5, 0, 0)
 for n, (i, a, d, c, *h) in LOOPS.items():
-    if isinstance(i, list): x = sum(v * k / np.sqrt((v ** 2).mean()) for v, k in ((hp(load(j, b, d + c), 40), k) for j, b, k in i))
+    if isinstance(i, list): x = sum(v * k / np.sqrt((v ** 2).mean()) for v, k in ((hp(load(j, b, d + c + .01), 40)[:int((d + c) * R)], k) for j, b, k in i))
     else: x = hp(hp(load(i, a, d + c), h[0]), h[0]) if h else hp(load(i, a, d + c), 40)
     k = round(c * R); m = min(round(d * R), len(x) - k); w = np.linspace(0, 1, k); y = x[:m].copy(); y[:k] = y[:k] * np.sqrt(w) + x[m:m + k] * np.sqrt(1 - w)
     if n in ('crackle', 'drip', 'foil', 'rattle'):  # single loud pops would dominate the level
