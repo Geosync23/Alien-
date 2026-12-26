@@ -9,6 +9,10 @@ A second product on the same city: no aliens, no armies, only the city and what 
 | tsunami | `height` 3 to 60 m at the shore, `waves` 1 to 5, `wide` 0 (focused on x, z) to 1 (the whole coast). x, z = where on the coast it hits hardest (any point: nearest shore is used) |
 | tornado | `ef` 0 to 5, `x2, z2` end of the path, `speed` m/s of travel, `twins` 1 to 3 funnels. x, z = touchdown |
 | quake | `mag` 5 to 9.5, `freq` 0.3 (slow roll) to 5 Hz (fast rattle), `dur` seconds of strong shaking, `after` aftershocks 0 or 1. x, z = epicentre |
+| meteor | `ax, az` unit vector of the direction of flight over the ground, `angle` 15 to 80 degrees above the horizon, `amount` 0 to 1 (a handful to a storm), `big` 0 none, 1 warehouse, 2 stadium, 3 mountain, `dur` seconds of the shower. x, z = middle of the strewn field and target of the big one |
+| ember | fire line from `x, z` to `x2, z2`, `wx, wz` wind in m/s (length 3 to 30), `dry` 0 to 1 |
+
+**Acts**, what the player does while a disaster runs, `{cmd:'act', id, act, ...}`, handled by the module's `act(it, c)`: meteor `more` (x, z: one more rock there), `break` (x, z near a falling rock: it bursts into small ones); ember `wind` (`wx, wz`: the wind turns within half a minute), `plane` (x, z to x2, z2: water drop along a line), `break` (x, z to x2, z2: firebreak).
 
 | Read next | |
 |---|---|
