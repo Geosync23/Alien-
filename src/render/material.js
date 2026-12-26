@@ -26,7 +26,7 @@ float fbm2(vec2 p){return noise2(p)*.5+noise2(p*2.03+7.1)*.27+noise2(p*4.1+3.7)*
 export const ENV_PARS = `
 ${METRO ? '#define METRO 1' : ''}
 uniform float uPix,uTime,uNight,uFogDensity,uShadowOn,uShadowOn2,uShadowTexel,uShadowBias,uFieldOn,uCloudCover; uniform vec3 uSunDir,uSunColor,uSkyColor,uGroundColor,uFogColor,uFogSun,uCam; uniform int uLightN;
-uniform mat4 uShadowMat,uShadowMat2; uniform highp sampler2DShadow uShadowTex; uniform highp sampler2DShadow uShadowTex2; uniform vec4 uShadowInfo,uCloud,uSmoke,uLightMapXf,uFx; uniform vec4 uLightPos[${NLIGHT}]; uniform vec3 uLightCol[${NLIGHT}]; uniform vec4 uShip[${NSHIP}]; uniform vec4 uShipGlow[${NSHIP}]; ${METRO ? 'uniform vec4 uFieldXf,uScorchXf; uniform highp sampler2DArray uFieldTex; uniform mediump sampler2DArray uScorch;' : 'uniform sampler2D uScorch; uniform highp sampler2D uFieldTex;'} uniform highp sampler2D uLightMap; uniform sampler2D uCloudTex; uniform vec4 uWave;
+uniform mat4 uShadowMat,uShadowMat2; uniform highp sampler2DShadow uShadowTex; uniform highp sampler2DShadow uShadowTex2; uniform vec4 uShadowInfo,uCloud,uSmoke,uLightMapXf,uFx; uniform vec4 uLightPos[${NLIGHT}]; uniform vec3 uLightCol[${NLIGHT}]; uniform vec4 uShip[${NSHIP}]; uniform vec4 uShipGlow[${NSHIP}]; ${METRO ? 'uniform vec4 uFieldXf,uScorchXf; uniform highp sampler2DArray uFieldTex; uniform mediump sampler2DArray uScorch;' : 'uniform sampler2D uScorch; uniform highp sampler2D uFieldTex;'} uniform highp sampler2D uLightMap; uniform sampler2D uCloudTex; uniform vec4 uWave,uDis0,uDis1,uDis2; uniform vec4 uBurst,uPlumeA[2],uPlumeB[2],uPlumeC[2]; uniform vec3 uBurstC;
 `;
 // Height fog (exact integral along the ray), warm scattering toward the sun, plus a low smoke layer that thickens as the city burns.
 const FOG_FN = `
@@ -65,6 +65,12 @@ ${FOG_FN}
 vec3 applyFog(vec3 col, vec3 w){ vec4 f=fogAt(w); return mix(col,f.rgb,f.a); }
 vec4 scorchAt(vec2 xz){ ${METRO ? `vec2 d=abs(xz-uScorchXf.xy); return max(d.x,d.y)<uScorchXf.z?textureLod(uScorch,vec3(xz/4096.,1.),0.):textureLod(uScorch,vec3(xz/${(HALF * 2).toFixed(1)}+.5,0.),0.);` : `return texture(uScorch, xz/${(HALF * 2).toFixed(1)}+.5);`} }
 float cloudSun(vec3 w){ if(uCloud.w<=0.) return 1.; vec2 q=(w.xz+uSunDir.xz*((1100.-w.y)/max(uSunDir.y,.2)))*uCloud.z+uCloud.xy; float c=texture(uCloudTex,q).a; float k=.8-.34*uCloudCover; return 1.-uCloud.w*smoothstep(k,k+.2,c); }
+// disaster mode. x: sun left behind the mushroom clouds (stem as a leaning rod, head as an ellipsoid), y: sky left under their heads
+vec2 e_plume(vec3 w){ vec2 r=vec2(1.); for(int i=0;i<2;i++){ vec4 A=uPlumeA[i],B=uPlumeB[i],C=uPlumeC[i]; if(B.w<=0.) continue; vec3 k=vec3(1.,B.w/C.x,1.),o=(w-B.xyz)*k,d=normalize(uSunDir*k); float e=length(cross(o,d))/B.w; float n=(texture(uCloudTex,w.xz/(B.w*3.)+.3).a-.5)*.3; r.x*=1.-.86*C.y*smoothstep(1.12,.72,e+n);
+  vec3 a=B.xyz-A.xyz,q=w-A.xyz,m=cross(a,uSunDir); float g=abs(dot(q,m))/max(length(m),1e-3),h=dot(cross(q,uSunDir),m)/max(dot(m,m),1e-3); r.x*=1.-.8*C.z*smoothstep(1.25,.6,g/(A.w*(1.+max(0.,h-.6)))+n)*smoothstep(-.05,.02,h)*smoothstep(1.1,.9,h);
+  float D=length(w.xz-B.xz); r.y*=1.-.5*C.y*B.w/(B.w+.45*max(B.y-w.y,0.)+1.6*max(0.,D-B.w)); } return r; }
+// light left on the way to the burst: the city height raster, sampled along the ray
+float e_burstShade(vec3 w,vec3 l){ if(uFieldOn<.5) return 1.; float h=max(length(l.xz),1e-3),s=1.,r=13.; vec2 d=l.xz/h; float tn=l.y/h; for(int i=0;i<LITE_N(9,5);i++){ if(r>h) break; float y=e_field(w.xz+d*r).b; s=min(s,smoothstep(5.,-3.,y-w.y-2.5-r*tn)); r=r*LITE_N(1.28,1.6)+5.; } return s; }
 // how much sky a point sees, from the blurred city height raster: canyons and courtyards go dark, ruins open up
 float skyVis(vec3 w, vec3 n){ if(uFieldOn<.5) return 1.; vec4 h=e_field(w.xz+n.xz*11.); float y=w.y+2.; return mix(.26,1.,1./(1.+.04*max(h.r-y,0.)+.012*max(h.g-y,0.))); }
 // what a mirror-ish surface sees: sky gradient, moving clouds, and the neighbouring skyline taken from the height raster
@@ -79,7 +85,7 @@ vec3 shade(Surface s, vec3 w){
 #ifdef METRO
   e_fine=e_px<1.1; if(e_px>2.5) s.rough=max(s.rough,.56); // coarse pixels: no cloud and skyline reads in reflections
 #endif
-  float vis=skyVis(w,N), ao=min(s.ao,vis), shS=shipSky(w), sky=shS*ao; float nl=max(dot(N,uSunDir),0.); float sh=nl>0.?sunShadow(w,N)*shipShade(w)*cloudSun(w):0.;
+  float vis=skyVis(w,N), ao=min(s.ao,vis), shS=shipSky(w), sky=shS*ao; float nl=max(dot(N,uSunDir),0.); float sh=nl>0.?sunShadow(w,N)*shipShade(w)*cloudSun(w):0.; if(uPlumeB[0].w+uPlumeB[1].w>0.){ vec2 e_p=e_plume(w); sh*=e_p.x; sky*=e_p.y; }
   vec3 H=normalize(V+uSunDir); float nv=max(dot(N,V),.02);
   float sp=exp2(10.*(1.-s.rough)+1.); float spec=pow(max(dot(N,H),0.),sp)*(sp+8.)*.04; vec3 f0=mix(vec3(.04),s.albedo,s.metal); vec3 fr=f0+(1.-f0)*pow(max(1.-nv,0.),5.)*(1.-s.rough);
   vec3 diff=s.albedo*(1.-s.metal*.85); float side=dot(N.xz,uSunDir.xz);
@@ -88,6 +94,7 @@ vec3 shade(Surface s, vec3 w){
   for(int i=0;i<NLIGHTS;i++){ if(i>=uLightN) break; vec3 l=uLightPos[i].xyz-w; float r=uLightPos[i].w; float d2=dot(l,l); if(d2>r*r) continue; float a=1.-d2/(r*r); a*=a; vec3 ln=l*inversesqrt(d2+.01); c+=((diff+.03)*(max(dot(N,ln),0.)*.85+.15)+fr*pow(max(dot(N,normalize(V+ln)),0.),sp)*sp*.06)*uLightCol[i]*a; }
   if(uLightMapXf.w>.5){ vec2 q=(w.xz-uLightMapXf.xy)*uLightMapXf.z; vec2 e=abs(q); float k=smoothstep(.5,.44,max(e.x,e.y)); if(k>0.){ vec4 m=texture(uLightMap,q+.5); float dy=m.a*100./max(m.r+m.g+m.b,1e-3)-w.y; c+=(diff+.03)*m.rgb*k*(.5+.4*N.y*clamp(dy*.2,-1.,1.))/(1.+dy*dy*.0009); } }
   for(int i=0;i<${NSHIP};i++){ vec4 h=uShip[i]; if(h.w<=0.||w.y>h.y) continue; vec3 l=vec3(h.x,h.y,h.z)-w; float d=length(l); float a=max(0.,1.-d/(h.w*3.)); c+=diff*uShipGlow[i].rgb*a*a*(max(dot(N,l/d),0.)*.8+.2); }
+  if(uBurst.w>0.){ vec3 l=uBurst.xyz-w; float d=length(l); l/=d; float n=dot(N,l); c+=diff*uBurstC*((n>0.?n*e_burstShade(w,l):0.)+.06*ao)/(1.+d*d/(uBurst.w*uBurst.w)); }
   if(uWave.z>=0.){ float d=length(w.xz-uWave.xy)-uWave.z; c+=(diff+.02)*vec3(9.,3.6,1.1)*uWave.w*exp(-abs(d)*.012); }
   return c+s.emissive;
 }
@@ -126,7 +133,7 @@ ${io('in')}
 void main(){ vec3 wpos=vWP; Surface s; s.albedo=vec3(.6); s.emissive=vec3(0.); s.rough=.8; s.metal=0.; s.ao=1.; s.alpha=1.; s.scorch=1.;
  s.normal=${o.flat ? 'normalize(cross(dFdx(vWP),dFdy(vWP)))' : 'normalize(vWN)'}; ${o.side === THREE.DoubleSide && !o.flat ? 'if(!gl_FrontFacing) s.normal=-s.normal;' : ''}
  ${o.surface || ''}
- ${o.scorch === false ? '' : `{ vec4 sc=scorchAt(wpos.xz); float k=sc.r*s.scorch; s.albedo=mix(s.albedo,vec3(.022,.02,.019)+s.albedo*.12,min(k,.93)); s.albedo=mix(s.albedo,vec3(.42,.38,.34),sc.b*.55*s.scorch*clamp(s.normal.y*.6+.4,0.,1.)); s.rough=mix(s.rough,1.,k); s.emissive*=1.-min(k*1.2,1.); if(sc.g>.004) s.emissive+=vec3(2.5,.56,.08)*pow(sc.g,1.5)*s.scorch*smoothstep(.62,1.05,noise2(wpos.xz*.21+wpos.y*.3)*.62+noise2(wpos.xz*1.3-wpos.y)*.38+noise2(wpos.xz*5.7)*.22)*(.75+.25*sin(uTime*2.3+wpos.x*.7+wpos.z*.5)); }`}
+ ${o.scorch === false ? '' : `if(uDis0.w>0.){ vec3 l=uDis0.xyz-wpos; float d=length(l.xz),f=smoothstep(.0,.45,dot(s.normal,normalize(l)))*smoothstep(uDis0.w,uDis0.w*.45,d),n=noise2(wpos.xz*.31+wpos.y*.23),e=max(s.normal.y,0.); ${o.name === 'fx-debris' ? '' : 's.emissive*=smoothstep(uDis1.x*.94,uDis1.x+1.,d+n*30.);'} s.albedo*=1.-uDis1.y*f*(.45+.4*n); s.emissive+=vec3(1.5,.36,.05)*uDis1.z*f*f*(1.-.93*e)*smoothstep(.35,.95,n); s.albedo=mix(s.albedo,vec3(.33,.315,.295),uDis2.x*e*smoothstep(.2,.8,n+.25)*.8); s.albedo*=1.-.5*uDis1.w*e; s.rough=mix(s.rough,.22,uDis1.w*e*smoothstep(.35,.7,n)); } { vec4 sc=scorchAt(wpos.xz); float k=sc.r*s.scorch; s.albedo=mix(s.albedo,vec3(.022,.02,.019)+s.albedo*.12,min(k,.93)); s.albedo=mix(s.albedo,vec3(.42,.38,.34),sc.b*.55*s.scorch*clamp(s.normal.y*.6+.4,0.,1.)); s.rough=mix(s.rough,1.,k); s.emissive*=1.-min(k*1.2,1.); if(sc.g>.004) s.emissive+=vec3(2.5,.56,.08)*pow(sc.g,1.5)*s.scorch*smoothstep(.62,1.05,noise2(wpos.xz*.21+wpos.y*.3)*.62+noise2(wpos.xz*1.3-wpos.y)*.38+noise2(wpos.xz*5.7)*.22)*(.75+.25*sin(uTime*2.3+wpos.x*.7+wpos.z*.5)); }`}
  vec3 c=applyFog(shade(s,wpos),wpos); outColor=vec4(min(c,vec3(60.)),s.alpha); }` });
   m.userData.depth = new THREE.ShaderMaterial({ name: (o.name || 'world') + '-depth', glslVersion: THREE.GLSL3, uniforms: u, defines, side: o.shadowSide ?? THREE.DoubleSide, vertexShader: vs(true), colorWrite: false,
     fragmentShader: `precision highp float; precision highp int; ${o.depthDiscard ? NOISE_GLSL + io('in') + 'in vec3 vWP;' + (o.fragmentPars || '') : ''} layout(location=0) out vec4 o_; void main(){ ${o.depthDiscard || ''} o_=vec4(1.); }` });

@@ -17,6 +17,8 @@ Newest first. Add an entry for every release and every notable decision, includi
 
 **4.7, nukes strike motherships.** They used to explode on the ground below, and the shield swallowed the whole hit. Now the hull is struck and the shield absorbs its share. No values were changed, as asked.
 
+**5.0, Disaster mode.** The owner: a separate button, only the city, "almost a nuke sim", as detailed as possible, power adjustable up to nearly the whole city; other disasters later. Decisions: numbers from Glasstone & Dolan 1977 instead of taste; all existing reactions follow the physical front through `blastRadius`; time-lapse because a cloud takes ten minutes and a firestorm an hour. Rejected on the way: fat equal smoke columns that hid the cloud, evenly dotted fires, a wide camera over the rim of the map, a skyline camera inside the smoke. Bugs worth remembering: a vertex shader that throws single vertices away drags their triangles across the screen; a ribbon that faces the camera flips where its axis points at the eye. The alien game's nuke: radius 820 to 1150 m, about 3.5 times as many buildings.
+
 ## Release 4 (24 December 2026)
 **Asked for:** a settings menu reachable from the main menu and the game, a wider range of graphics presets with a couple of lower ones, and an optimisation pass by separate workers with a reviewer, without losing effects or density.
 **Built:** settings screen, presets `min` and `vlow`, army size as its own setting, adaptive half-size smoke, cheaper far shading, faster governor, view-culled buildings and props, a rehearsal battle in the worker while loading.

@@ -30,3 +30,6 @@ A spectator battle simulation that will grow into a game. Styled after 1990s ali
 - Likes seeing pictures of progress early, including overhead maps before a layout is final. That is how the patchy-city problem was caught.
 - Often away while work runs. Do not stop to ask about things that can be decided and changed later.
 - Wants plain language and honesty about what was not tested.
+
+## Disaster mode
+Its own product on the same city, away from the battle modes. The owner wants depth and realism ("think of it as a nuke sim"), far-reaching destruction, volumetric effects, a long aftermath, adjustable power. Order after the nuclear burst: tsunami, tornadoes, earthquakes. Public domain recordings are allowed.

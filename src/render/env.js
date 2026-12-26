@@ -43,8 +43,10 @@ export function createEnv(quality) {
     uPix: { value: .001 },                                                 // world size of a pixel per metre of distance
     uFx: { value: new THREE.Vector4(1, 1, 0, 0) },                         // x glossy skyline/cloud reflections, y soft shadow filter: governor switches
     uPart: { value: 0 }, /* 0 all particles, 1 only smoke, 2 only sparks and flashes, 3 and 4 the same with flames counted as sparks: see softfx.js */
+    uDis0: { value: new THREE.Vector4() }, uDis1: { value: new THREE.Vector4() }, uDis2: { value: new THREE.Vector4() }, // disaster mode, all 0 in battle. 0: burst point, reach of its heat (0 = off). 1: radius without power, charred sides, glow of heated sides, wet. 2: x ash on the ground
     uWave: { value: new THREE.Vector4(0, 0, -1, 0) }, // blast front: x, z, radius(-1 none), intensity
   };
+  /* disaster mode (disaster/nuke/cloud.js): the burst as a lamp (xyz, w = distance of half light, 0 = off) and its colour; two mushroom clouds as shade: A foot xyz + stem radius, B middle of the head + radius, C half height, density of head, of stem */ u.uBurst = { value: new THREE.Vector4(0, 0, 0, 0) }; u.uBurstC = { value: new THREE.Vector3() }; for (const k of ['uPlumeA', 'uPlumeB', 'uPlumeC']) u[k] = { value: [new THREE.Vector4(), new THREE.Vector4()] };
   const env = { u, quality, white, _l: [],
     // transient light: used by explosions, beams, etc. life<=0 = this frame only
     addLight(x, y, z, radius, r, g, b, life = .25) { if (this._l.length > 420) { let m = 0; for (let i = 1; i < this._l.length; i++) if (this._l[i].p < this._l[m].p) m = i; this._l.splice(m, 1); } this._l.push({ x, y, z, radius, r, g, b, life, t: 0, p: 0 }); },

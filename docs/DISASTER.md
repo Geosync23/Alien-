@@ -44,3 +44,121 @@ Phone, medium quality: all disaster drawing at most 5 ms of graphics time, at mo
 - `node test/dis_physics.mjs` model against the book.
 - `SKY_MAP=classic node test/dis_nuke.mjs 15 air 60` destruction by distance, tick times.
 - `node test/dis_shot.mjs <name> <map> <kt> <air|hob> "<query>" "t@warp|x,z,dist,pitch,yaw;..."` real pictures.
+
+
+## The cloud (`src/disaster/nuke/cloud*.js`)
+| File | Role |
+|---|---|
+| `cloud.js` | class `Cloud`: when to draw, white-out, exposure, light and shadow on the city |
+| `cloudshape.js` | `shapeAt(o, b, t, wind)`: all sizes from `physics.js` and the clock. `SHAPE_GLSL`: distance field, turning noise, density. No THREE |
+| `cloudgpu.js` | noise volume, light volume, ray march, joining of frames, the quad in the scene |
+| `clouddome.js` | condensation dome, then ring. `S.humid` 0..1, default .8 |
+
+**How a picture is made.** A box that grows with the cloud holds two small 3D textures: density with heat, then light (sun, sky, inner glow, ground). A few slices are redrawn per frame, more while the cloud changes fast. The march draws a quarter of the picture's pixels per frame; `cloud-resolve` joins them with earlier frames, moved by camera and by the cloud's own rise, growth and drift. The picture lies on a rectangle in the world that stays put while the camera does. The quad writes its own depth per pixel, so towers stand in front of the cloud, and it ignores the near and far planes.
+
+**Shape.** A tube bent to a ring joined with a dome; stem, skirt. The tube's noise turns as a solid body (up in the middle, down outside), so it never winds up and any clock time can be drawn directly. After an air burst the stem starts late and catches up; with `b.dirt` near 1 it is there at once and everything is browner. The foot of the stem thins out after some minutes.
+
+| Preset | Picture | March per frame | Steps | Light volume |
+|---|---|---|---|---|
+| min | 256² | 128² | 30 | 32x40x32 |
+| vlow | 320² | 160² | 34 | 32x40x32 |
+| low | 384² | 192² | 40 | 40x48x40 |
+| med | 512² | 256² | 48 | 48x56x48 |
+| high | 640² | 320² | 60 | 48x56x48 |
+| ultra | 768² | 384² | 60 | 48x56x48 |
+
+Draws per frame, one burst: 2 passes, the quad, up to one dome, 2 per slice (8 at rest, at most 20 on med; 96 once in the first two frames of a burst). Two bursts take turns. Memory for both, computed: about 7 MB min, 23 MB med, 37 MB high.
+
+**On the city.** Uniforms in `env.js`, used in `shade()` in `material.js`: `uBurst`, `uBurstC` = the burst as a lamp, its shadows marched through the city height raster; `uPlumeA/B/C[2]` = shade of stem and head along the sun, less sky under the head. All zero outside this mode.
+
+**Knobs.** `cloudshape.js`: `rollTime`, `coolTime`, `driftTime` (lean: deliberately weaker than the true wind), `o.crust`, `o.clear`, `o.fade`. `cloudgpu.js`: `hot()` colours of heat, `dust`, `wet`, `nox`, `sg` (hardness of the edge). `cloud.js`: `far` (reach of the white-out), `_light` (strength of the lamp), `LIFE`.
+
+**Tests.** `bash test/c_cloud.sh name "W=100&hob=air&cz=9000&ly=4000&noflash" 5,20,60 3` draws the cloud alone at any clock time (`light`, `ql`, `two`, `run=36&rate=30` for real frame joining). `node test/c_dis.mjs` = `dis_shot.mjs` without drawing the frames in between, much faster for late times. With `?test` in the address the cloud is only marched when `dt` is 0.
+
+
+## Ground effects (`src/disaster/nuke/ground*.js`)
+| File | Holds |
+|---|---|
+| `ground.js` | `Ground`: which columns stand where, scorch stamps, haze and light over the city, camera shake, uniforms |
+| `groundgl.js` | `BurstTable`: arrival, peak pressure, heat, push time against distance, baked per burst into one 256 x 3 float texture; the GLSL that reads it (`bt`, `dustOf`, `gridAt`, `fieldAt`); `dustAt` is the same dust law in JS |
+| `groundmesh.js` | the seven draw calls below |
+
+Nothing is simulated per particle on the CPU. Place, age and look follow in the shaders from the burst table, the fire grid and the clock. `uVT` ("visible time") runs with the clock, at most 5 times faster than displayed time, so smoke rolls instead of flickering at rate 30.
+
+| Mesh (order) | What it is | Triangles, med |
+|---|---|---|
+| `dis-flames` (8.5) | cards on three nested grids round the view, present where `S.gridTex` burns and cluster noise allows; wide cells hold a dozen separate fires per card; the first 48 x 48 are block glow. Also the flash fires before the front | 28k |
+| `dis-front` (9) | dust wall with a back that runs out into the dust, draped; never thinner than 2.6 pixels | 7k per burst |
+| `dis-sheet` (9.3) | the dust blanket: one draped surface over the struck area, buildings stick out | 22k |
+| `dis-columns` (9.4, 10.5 in the storm) | smoke columns as ribbons shaded round; the last three slots are the firestorm | 7k |
+| `dis-deck` (9.45, 10.6) | layered smoke at 330 to 790 m, to leeward of the fires | 12k |
+| `dis-dust` (10) | soft puffs near the camera, streets; heat smoke before the front | 1k |
+| `dis-air` (15) | black rain, ash, embers, blast grit in a box round the camera | 5k |
+
+Soft meshes use the material names `fx-wave` and `fx-fires`, so `softfx.js` draws them at half size; `Ground` raises `env.fill` to ask for that.
+
+**Order in time.** Heat: faces towards the burst smoke, glow and char (`uDis0`, `uDis1` in `material.js`), flash fires to `b.burnR`. Front: wall, refraction ring, scorch stamps released as it passes, shake and grit at the camera, power fails behind it. The blast blows out most flash fires; the grid's fires come up over 45 s. Dust is pushed out, pulled back, drawn to the stem and hangs for minutes. Then columns, deck, firestorm (`S.storm` bends all columns together), black rain and wet ground, ash, slow clearing.
+
+**Light.** `Ground._light` dims sun, sky and fog by the burning and burnt share, and round the eye inside dust. It remembers the untouched values and notices when somebody else (time of day button) writes new ones. `env.smokeAuto` is off in this mode; `Ground` sets `env.smoke`. The battle's small fires and pillars (`fx.fires`, `fx.pillars`) are hidden.
+
+**Knobs.** `TIER` in `ground.js`: blanket cells, dust puffs, flame cards (per side), columns, things in the air, scorch stamps. Dust thickness and life: `dustOf` / `dustAt` (keep both the same). Dust opacity: `den` in `Sheet`. Fire clustering: `nz` in `Flames` (vertex) and the matching line for the glow. Column sizes: `S0` in `_columns`. Lean: `.115` (columns) and `.045` (storm) in `path()`. Haze: `hz`; dimming: the call of `_light`.
+
+**Known limits.** The blanket cuts buildings in a hard line. The smoke is not self-shadowing and casts no shadow. Charred sides ignore shadows of other buildings and follow only the newest burst. The refraction ring starts at the first drawn frame, so test pictures that skip frames show it late, as rings near ground zero. Not measured on a phone.
+
+
+## Sound of the burst
+`src/disaster/nuke/sound.js` (`NukeAudio`) plays what the camera would hear, timed by the clock of the burst. **Nobody has listened to it**: it was built and checked with rendered files, levels and spectrograms only.
+
+**Files.** `sound.js` logic and mix. `sound_synth.js` sounds that are always synthesised (the front by energy, the trembling, the spark) and stand-ins for every recording. `sound_map.js` table of contents, written by the tool. `assets/disaster-sound.mp3` 19 pieces from 17 CC0 recordings, 181 s, mono, 24 kHz, 56 kbit/s, 1.21 MB (credits in `SOUND_CREDITS.md`); loaded when the mode starts, about 22 MB of memory once decoded. `tools/disaster_sound.py` cuts it from the originals.
+
+**What is heard**
+| When | What |
+|---|---|
+| before | the game's city bed; `siren(true)` adds three distant motor sirens, synthesised, each with its own pitch and pace |
+| flash | city, sirens and all game effects are cut within some 30 ms; only a faint spark. Then digital silence until the front arrives |
+| `b.arrival(d)` | crack, push and a real demolition shot. `d` is the ground distance with the same slant way as the listener (`audio._listen()`), so height counts. For a burst in the air the reflection from the ground follows after (way via the ground minus straight way) / 340 m/s when that is over 60 ms; otherwise only a weaker second shock |
+| after it | thunder, then echoes: burst to reflector at front speed, reflector to listener at 340 m/s, for nine assumed ridges 2.6 to 11 km from the centre and the five tallest towers that stand outside 5 psi |
+| above 0.3 psi | glass. Above 1.2 psi metal, masonry, rubble. Wind outwards for `pushTime`, then the pull back. Above 2 psi ringing ears and a low-pass, gone after 15 s |
+| later | trembling under the cloud, collapses near and far, crackle and roar from the fire grid around the listener, howl with `S.storm`, rain in `PHASE.RAIN`, wind over ruins, about -40 dB in `PHASE.ASHES` |
+
+**Energy and distance.** `v` (level) and `br` (brightness) follow the logarithm of the overpressure at the listener; pitch falls and length grows with energy (`pr`, `h.tail`, `hold`, `tau`).
+
+**Time.** Arrival, long rumble, fire and rain follow the clock. The thunder that is already in the air runs in shown seconds times at most 2, so time-lapse does not chop it. Loops never change speed with the clock, slow motion lowers single sounds a little, pause holds them. Above rate 3 late echoes are thinned at random; late collapses come at most every 3.2 shown seconds.
+
+**Mix.** Two gates and one low-pass are inserted into the chain of `audio.js`: `slowF -> sfxG`, `bedD -> cityG`, both and the burst's own buses `-> earF -> fxv`. Volume, mute, limiter and clip are therefore the game's own. The game's collapse sounds are shut off from the flash until the front arrives, then play at 85 %, lower in time-lapse. The score is kept silent after the flash (`score.silence`). At most 12 one-shots of its own and 24 together with the game (`audio.voices`); at most 6 loops on top, which exist only while heard.
+
+**Interface.** `siren(on)`, `ready` (promise), `onArrival = (psi, burst) => {}` for shaking the camera, `dispose()`. View parts are filed under their class name, which the minified build changes, hence `static name = 'NukeAudio'`; any other part reached as `dis.d.<name>` needs the same line.
+
+**Tuning.** Levels at the hit: `_hit`. Levels of the beds: `_mix`. Echo strength: `_echoes`. Hearing: `this.ear` in `_hit`, 15 s in `_ears`. Pieces and cut points: `SHOTS` and `LOOPS` in `tools/disaster_sound.py`; keep new sources CC0 or public domain and list them.
+
+**Traps.** Decoders shift mp3 by up to 50 ms: the file starts with a click at 0.2 s that the loader measures. A continuous tone in a looped recording is easy to miss in numbers and plain in a spectrogram: look at one before shipping. A missing file or an HTML answer in its place switches to the stand-ins without an error.
+
+**Checks**
+```
+node tools/disaster_sound_test.mjs <dir> a '{"W":100,"d":3000,"sec":50}' b '{"W":1,"d":800,"sec":30,"noFile":1}'   # offline render of the real classes
+python3 -I tools/disaster_sound_look.py <dir> a b        # levels, bands, spectrogram look.png
+node tools/disaster_sound_game.mjs classic 20 [muted]    # in the real game: two bursts, time-lapse, mute; must end with PASS
+```
+Measured for 1, 100, 1000 kt at 0.8, 3, 9 km, burst at best height, listener 60 m up: heard within 0.03 s of the calculated arrival, highest peak of all renders -1.1 dB (5 Mt), silence before the front complete. First three seconds some 13 dB quieter for 1 kt at 9 km than for 1 Mt at 0.8 km.
+
+**Release.** `tools/build.mjs` copies `disaster-sound.mp3` next to `index.html`; publish it with the page.
+
+**Known gaps.** Not judged by ear, not tried on a phone. No genuine recording of a nuclear test is used. The ridges behind the echoes are assumed, not read from the terrain. Rain is heard everywhere, not only under the cloud.
+
+## Simulation (`src/disaster/sim.js`)
+- **Entry:** `World._command` offers every command to `Disaster.command` first; while the mode is on, battle commands are swallowed. `World.step` calls `tick` after everything else, so its events reach the same snapshot.
+- **Front:** `burstOf` stores `front(t)` in `FRONTS` (`shared/const.js`) under the duration as a 32-bit float. `blastRadius(t, R, dur)` looks there first, so trees, bridges, landmarks, people and camera all follow the physical front without knowing. `EV.BLASTWAVE` carries `d = 1`; the battle effects, sound, lens effect and film camera skip such waves.
+- **Damage:** `STRONG` = pressure in psi at which half the buildings of a style fall, times 0.72 to 1.28 by chance. Ratio r = pressure / strength: above 4.2 (or inside the fireball) gone; above 1 falls, away from the burst; above 0.46 loses its near side and may fall within 40 s; above 0.2 scars. Below an air burst stout frames are 1.6 times stronger.
+- **Fire:** grid of 128 x 128. Heat above `ignition(W)` and broken gas lines light it, it grows with an e-folding of 95 s, eats its fuel in about 20 minutes, jumps to neighbours downwind. `storm` rises when more than about 1 km2 burns after 7 minutes. `_gut` lets burning buildings lose floors and fall.
+- **Clock:** `warp` is 1 until the front has left the map, then 4, 12, 20 (automatic) or the chosen rate. Real time to the end of the fires is about an hour of clock.
+- **State:** `stats.dis` every tick, `ops.disaster.grid` 4 times a second.
+
+## Interface (`src/disaster/panel.js`)
+Own styles and markup, created when the mode starts (`dis.start` in `main.js`); body class `dis`, plus `fired` and `quiet`. Rings are drawn from the same formulas the simulation uses. Cameras are poses for `rig.cine`: `wide` (looks in from the lowest side, usually the sea, and follows the drifting head), `roof` (upwind, clear of the smoke), `street` (best of 14 corners by free view), `film` alternates them. A touch frees the camera. "Rebuild the city" reloads with `pending: {mode: 'disaster'}`.
+
+## More tests
+- `node test/dis_ui.mjs 390x844` real buttons; `node test/dis_live.mjs min` built page, live loop, sound file.
+- `node test/dis_views.mjs <map> <kt> <air|0> WxH "wide@20;street@5;roof@400" "<query>"` the player's cameras at clock times.
+
+## Next disasters
+Add `src/disaster/<kind>/` with its own physics, parts and panel section; `DisasterView.create` picks parts by kind, `Disaster` in the worker gets a branch per kind. Tsunami, tornado and earthquake are the owner's list.

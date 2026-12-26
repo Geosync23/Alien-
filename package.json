@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "shot": "node tools/shot.mjs",
-    "check": "node test/lead_controls.mjs && SKY_MAP=classic node test/lead_cmd.mjs && SKY_MAP=classic node test/lead_clear.mjs && SKY_MAP=classic node test/lead_plan_auto.mjs && SKY_MAP=classic node test/lead_crater.mjs && SKY_MAP=classic node test/lead_badbin.mjs && SKY_MAP=metro node test/lead_pick.mjs && SKY_MAP=mega node test/lead_pick.mjs && SKY_MAP=classic node test/lead_sites.mjs && SKY_MAP=classic node test/lead_move.mjs && SKY_MAP=capital node test/lead_pick.mjs && SKY_MAP=classic node test/lead_nuke_ship.mjs"
+    "check": "node test/lead_controls.mjs && SKY_MAP=classic node test/lead_cmd.mjs && SKY_MAP=classic node test/lead_clear.mjs && SKY_MAP=classic node test/lead_plan_auto.mjs && SKY_MAP=classic node test/lead_crater.mjs && SKY_MAP=classic node test/lead_badbin.mjs && SKY_MAP=metro node test/lead_pick.mjs && SKY_MAP=mega node test/lead_pick.mjs && SKY_MAP=classic node test/lead_sites.mjs && SKY_MAP=classic node test/lead_move.mjs && SKY_MAP=capital node test/lead_pick.mjs && SKY_MAP=classic node test/lead_nuke_ship.mjs && node test/dis_physics.mjs && SKY_MAP=classic node test/dis_nuke.mjs 15 air 30"
   },
   "dependencies": {
     "three": "^0.188.0"

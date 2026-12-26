@@ -29,3 +29,6 @@ Any static host works, for example GitHub Pages with the contents of `dist/`. No
 
 ## Going back
 Check out the commit listed in `docs/HISTORY.md`, `npm install`, `npm run build`.
+
+## Extra file
+Publish `dist/disaster-sound.mp3` next to `index.html` when it changed. Without it Disaster mode falls back to synthetic sound.
