@@ -30,7 +30,7 @@ export class CityField { // N = map / 8 m
     if (t === EV.CELL) { if (!(x < B.count)) continue; const w = B.nx[x] * B.nz[x], c = this.off[x] + y % w, iy = y / w | 0; if (this.top[c] === iy + 1) { this.top[c] = iy; this.touched.add(x); } }
     else if (t === EV.COLLAPSE || t === EV.BUILDING_GONE) { if (!(x < B.count)) continue; const iy = t === EV.COLLAPSE ? y : 0; for (let c = this.off[x]; c < this.off[x + 1]; c++) if (this.top[c] > iy) this.top[c] = iy; this.touched.add(x); }
     else if (t === EV.EXPLOSION) { if (a >= 9 && b !== 5 && sh < 6) { sh++; env.addShock(x, y, z, a * 5, Math.min(1, .25 + a * .02), .35 + a * .018); } }
-    else if (t === EV.BLASTWAVE) env.addShock(x, y, z, a, 1.6, b, 1); }
+    else if (t === EV.BLASTWAVE && ev[o + 7] !== 1 /* disaster mode bends the air itself */) env.addShock(x, y, z, a, 1.6, b, 1); }
     if (this.touched.size) { for (const b of this.touched) this.refresh(b); this.touched.clear(); } }
   onSnapshot(p, c) { const s = c.stats; if (s && this.env.smokeAuto !== false) this.env.smokeTarget = Math.min(1, Math.sqrt((s.deadFrac || 0) * 2.2)); }
   pass(m, rt, x0 = 0, y0 = 0, x1 = N, y1 = N) { const r = this.ctx.renderer, o = r.getRenderTarget(), ac = r.autoClear; r.autoClear = false; this.quad.material = m; x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(N, x1); y1 = Math.min(N, y1); rt.scissorTest = true; rt.scissor.set(x0, y0, x1 - x0, y1 - y0); r.setRenderTarget(rt); r.render(this.sc, this.cam); r.setRenderTarget(o); r.autoClear = ac; }
