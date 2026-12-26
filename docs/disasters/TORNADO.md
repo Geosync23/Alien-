@@ -1,4 +1,5 @@
-# The tornado (`src/disaster/tornado/`)
+# Tornado
+Part of Disaster mode. Contract and hub: `docs/DISASTER.md`.
 | File | Side | Role |
 |---|---|---|
 | `vortex.js` | both | everything as a function of the item's numbers and its clock: place, size, strength and stage of each funnel, the wind round it, gloom, rain, hail, wall cloud, lightning |

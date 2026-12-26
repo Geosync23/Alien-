@@ -1,4 +1,5 @@
-# The earthquake (`src/disaster/quake/`)
+# Earthquake
+Part of Disaster mode. Contract and hub: `docs/DISASTER.md`.
 | File | Side | Role |
 |---|---|---|
 | `motion.js` | both | every law: fading with distance, waves, envelope, resonance, fault, visible roll; the same as GLSL (`quakeVert`, `QUAKE_FRAG`). No THREE |

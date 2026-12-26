@@ -17,7 +17,9 @@ Browser alien-invasion battle simulator. Three.js r188 + WebGL2, plain JavaScrip
 | Landmarks and military bases | `docs/LANDMARKS_AND_BASES.md` |
 | Combat, ground war, motherships, auto battle, commands | `docs/SIMULATION.md` |
 | Defense mode: rules, economy, morale, alien commander | `docs/DEFENSE_MODE.md` |
-| Disaster mode (nuclear burst simulation), its physics, cloud, fires, sound | `docs/DISASTER.md`, `docs/SOUND_CREDITS.md` |
+| Disaster mode: hub, nuke, interface, cameras | `docs/DISASTER.md` |
+| Each disaster, people and debris, sound | `docs/disasters/*.md`, `docs/SOUND_CREDITS.md` |
+| Designed but not built disasters | `docs/PITCHES.md` |
 | Colossus, bombers, fleet, artillery | `docs/HEAVY_UNITS.md` |
 | Unit models, mothership look, explosions, particles | `docs/UNITS_AND_FX.md` |
 | Optimisation rules, hot spots, change log | `docs/OPTIMIZATION.md` |

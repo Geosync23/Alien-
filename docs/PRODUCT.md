@@ -33,3 +33,7 @@ A spectator battle simulation that will grow into a game. Styled after 1990s ali
 
 ## Disaster mode
 Its own product on the same city, away from the battle modes. The owner wants depth and realism ("think of it as a nuke sim"), far-reaching destruction, volumetric effects, a long aftermath, adjustable power. Order after the nuclear burst: tsunami, tornadoes, earthquakes. Public domain recordings are allowed.
+- Disasters are thrown in freely from buttons at the bottom at any time, like the alien forces; planning is an extra, never a requirement.
+- Setting up is the gameplay: gestures on the map and a few meaningful choices. Explicitly not wanted: a dial for every parameter.
+- Physically grounded but larger than life where it is fun to watch (the crash of the wave).
+- Interested in small disasters that run alongside big ones, and in fantastical ones.

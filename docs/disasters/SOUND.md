@@ -1,4 +1,5 @@
-## Sound of all disasters
+# Sound of all disasters, sirens
+Part of Disaster mode. Contract and hub: `docs/DISASTER.md`.
 **Nobody has listened to any of this.** It was built and checked with rendered files, levels and spectrograms, and in the real game without errors.
 
 | File | Role |

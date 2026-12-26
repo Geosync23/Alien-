@@ -1,4 +1,5 @@
-## People, cars and loose things
+# People, cars and loose bodies
+Part of Disaster mode. Contract and hub: `docs/DISASTER.md`.
 Two halves that never talk to each other: people and moving cars are simulated in the worker (`actors.js`), loose things (parked cars, trees, roofs, boats, junk) live on the page only (`bodies.js`). Both know no particular disaster. They ask the shared fields: `hub.sample()` in the worker, `D.sample()` on the page.
 
 | File | Side | Holds |

@@ -1,4 +1,5 @@
-## Run-up of the nuke (`src/disaster/nuke/launch*.js`)
+# Missile base, launch and fall; fires without a burst
+Part of Disaster mode. Contract and hub: `docs/DISASTER.md`.
 | File | Holds |
 |---|---|
 | `launch.js` | `Launch`: which silo belongs to which item, fills the few buffers each frame, `track`, `shots` |

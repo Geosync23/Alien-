@@ -10,6 +10,16 @@ A second product on the same city: no aliens, no armies, only the city and what 
 | tornado | `ef` 0 to 5, `x2, z2` end of the path, `speed` m/s of travel, `twins` 1 to 3 funnels. x, z = touchdown |
 | quake | `mag` 5 to 9.5, `freq` 0.3 (slow roll) to 5 Hz (fast rattle), `dur` seconds of strong shaking, `after` aftershocks 0 or 1. x, z = epicentre |
 
+| Read next | |
+|---|---|
+| `docs/disasters/TSUNAMI.md` | shallow-water solver, wave, breaker, water picture, damage |
+| `docs/disasters/TORNADO.md` | vortex, storm, damage by wind |
+| `docs/disasters/EARTHQUAKE.md` | ground motion, resonance, fault, aftershocks |
+| `docs/disasters/NUKE_RUNUP.md` | silo, missile, its camera shots; fires without a burst |
+| `docs/disasters/PEOPLE_AND_DEBRIS.md` | actors in the worker, loose bodies on the page |
+| `docs/disasters/SOUND.md` | sirens, recordings, mixing |
+| `docs/PITCHES.md` | designs for twelve more disasters, not built |
+
 **Fields** tie the kinds together: `hub.sample(x, z, o)` in the worker and `D.sample(x, z, o, y)` on the page give wind, water depth, level and velocity, and shaking at a place, summed over everything that runs. People, cars, fires and loose bodies only ask the fields, never a particular disaster. Water puts fires out, shaking breaks gas lines, wind drives flames and bends smoke, a tornado over water becomes a waterspout, a shaken building falls to a smaller wave.
 **Buildings** are damaged through `w.destruct` (docs/STRUCTURES.md): `explode`, `_shear`, `collapse(b, fail, topple, dx, dz, delay)`, `vaporise`, `hurtSeg`; `D.alive[b]`, `D.orig[b]`. Landmarks through `w.landmarks.hit(x, y, z, r, power)`. Keep under 6000 events and about 6 ms per tick on this machine; spread work over ticks.
 **Bulk data** (water surface and the like): the module's `bulk(out)` puts `{data: TypedArray, ...}` into `out`; it is transferred with the snapshot and handed to every part's `bulk(o)`. At most 2 MB per update and 10 updates a second.
@@ -170,8 +180,17 @@ Measured for 1, 100, 1000 kt at 0.8, 3, 9 km, burst at best height, listener 60 
 - **Clock:** `warp` is 1 until the front has left the map, then 4, 12, 20 (automatic) or the chosen rate. Real time to the end of the fires is about an hour of clock.
 - **State:** `stats.dis` every tick, `ops.disaster.grid` 4 times a second.
 
-## Interface (`src/disaster/panel.js`)
-Own styles and markup, created when the mode starts (`dis.start` in `main.js`); body class `dis`, plus `fired` and `quiet`. Rings are drawn from the same formulas the simulation uses. Cameras are poses for `rig.cine`: `wide` (looks in from the lowest side, usually the sea, and follows the drifting head), `roof` (upwind, clear of the smoke), `street` (best of 14 corners by free view), `film` alternates them. A touch frees the camera. "Rebuild the city" reloads with `pending: {mode: 'disaster'}`.
+## Interface
+- `src/disaster/kinds.js`: everything the player can set, in words: sliders, choices, rings, scenarios, stage texts (`STAGES`, `LAUNCH`), run-up lengths (`leadOf`). **Rule: at most two sliders and three choices per kind.** A new kind starts here.
+- `src/disaster/panel.js`: bottom bar (one button per kind, camera, time, more), the sheet above it, handles and shapes on the map, the plan list, the readout top left (tap it to follow the next disaster). Body class `dis`; `quiet` hides the interface after 6 s in filmed views.
+- `src/disaster/cameras.js`: `Cams`. Views `film`, `wide`, `roof`, `street`, `free`; a touch frees the camera. The nuke has its own poses and, before the strike, `Launch.shots`. Everything else is built from `subject(it, o)` of the kind's view: place, size, height, heading. Special cases: `storm_` (tornado from under its own ceiling), `bore_` (tsunami from the street ahead of the water).
+- Sending: `{cmd:'start', kind, x, z, lead, delay, ...}`; planned items only add `delay`.
+
+## Order inside a tick
+`World.step`: battle parts, then `disaster.tick`, then buildings, craters, landmarks. Events emitted by a disaster must exist before `destruct.tick`, `craters()` and `landmarks.onEvents`; until release 6 the order was wrong and nukes left no crater and no landmark damage in the simulation (`test/dis_order.mjs`).
+
+## Reviewing
+`node test/dis_views.mjs <map> '<JSON start command or list>' air WxH "wide@20;street@45"` films any disaster with the player's cameras at clock times of the LAST item. `node test/dis_live.mjs min tsunami,quake` runs the built page live. On this machine a second of clock takes several seconds, so damage may not have happened yet.
 
 ## More tests
 - `node test/dis_ui.mjs 390x844` real buttons; `node test/dis_live.mjs min` built page, live loop, sound file.

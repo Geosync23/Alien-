@@ -3,7 +3,7 @@ import { YIELD } from './nuke/burst.js'; import { rangeOfShake } from './quake/m
 export const km = m => m < 950 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(m < 9950 ? 1 : 0) + ' km', pick = (T, v) => T.find(t => v < t[0])[1];
 const kt = W => W < 1 ? Math.round(W * 1000) + ' tons' : W < 1000 ? (W < 10 ? +W.toFixed(1) : Math.round(W)) + ' kilotons' : +(W / 1000).toFixed(1) + ' megatons', two = v => { const m = Math.pow(10, Math.floor(Math.log10(v)) - 1); return Math.round(v / m) * m; };
 export const EFW = [[29, 38], [38, 49], [49, 60], [60, 74], [74, 89], [89, 115]]; // m/s, enhanced Fujita scale
-export const LEAD = { none: 0, short: 18, full: 55 };
+/** seconds of run-up: the sea needs longer to draw back than a storm to form */ export const LEAD = { none: 0, short: 18, full: 55 }, leadOf = (kind, k) => kind === 'tsunami' ? Math.max(9 /* the wave must build up; under 10 s no siren sounds */, LEAD[k] * 1.8 | 0) : LEAD[k];
 const shakeRange = (mag, g) => rangeOfShake(mag, g);
 const box = (d, o = {}) => ({ d, ...o });
 export const KINDS = {
