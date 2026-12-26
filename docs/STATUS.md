@@ -1,7 +1,7 @@
 # Status
 _Update this file in every working session. Newest information wins over every other document._
 
-**Last updated:** 25 December 2026 · **Release:** 6.1 (buildings fall in the picture when they fall in the simulation; open dust), live. `main` equals the live page
+**Last updated:** 25 December 2026 · **Release:** 6.2 (meteor shower, wildfire, crowds of 14,000, acts on running disasters), live. `main` equals the live page
 
 ## What is live
 | Page | Contents | Artifact id |
@@ -12,7 +12,6 @@ _Update this file in every working session. Newest information wins over every o
 Both are private Claude artifacts of the owner's account. From another account they cannot be updated: publish a new page from `dist/` and record its id here (`docs/RELEASING.md`).
 
 ## Waiting on the owner
-0. In work: meteor shower, ember wind (wildfire), three to four times as many people in Disaster mode.
 0. Disaster mode: frame rate on the phone for each disaster and for combinations (Copy details during the worst moment), the sound (nobody has listened), whether setting up feels right. The owner chooses from the pitches what comes next; the first three suggested are meteor shower, gas main, solar storm.
 0. Does the title still hitch on the phone? The line "Title:" in Copy details shows late frames and how long it waited.
 1. The text from Settings > Performance > Copy details, once after a nuke and once in a large battle (what the values mean: `docs/RENDERING.md`). It decides the smoke threshold (`soft` in `QUALITY`) and what to optimise next.

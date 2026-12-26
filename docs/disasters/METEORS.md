@@ -6,7 +6,8 @@ Part of Disaster mode. Contract, start command and acts: `docs/DISASTER.md`. Des
 | `wind.js` | both | wind behind the front of the big one |
 | `sim.js` | worker | `MeteorSim`: what each blow does, shocks, craters, fires, acts, `sample()`, `state()` |
 | `view.js` | page | `MeteorView`: rows for the shaders, light, scars, `falling()`, `subject()`, `onHit`, page field |
-| `meteorgl.js` | page | trails, heads, thrown earth, lumps, thin dust: five draw calls |
+| `meteorgl.js` | page | trails, heads, thrown earth of the shower, lumps, thin dust: five draw calls |
+| `blowgpu.js` | page | only for a big one that hits land: the wall of earth, ray-marched, and the crater mesh |
 
 **One source of truth.** `rocksOf(p, half)` builds the same list on both sides from the numbers in `state()` plus `more` and `broken`. A rock is a straight line with a clock, so any time can be asked directly. No rock is ever sent. `test/met_sim.mjs` compares both lists.
 
@@ -24,7 +25,10 @@ Energies are far below nature on purpose. It arrives 9 s after the shower ends. 
 **Water.** Splash and no crater. `big` 2 or 3 in water starts a tsunami (22 or 48 m, 16 s run-up); its sea is built when the shower is ordered.
 **Acts.** `more`: a car or house sized rock lands at x, z after 2.8 s. `break`: the nearest falling rock (at most 1500 m off, the big one counts three times as near) becomes 9, 18 or 24 small ones. A nuclear burst close to the big one breaks it too.
 
-**Picture.** Each rock is one row of 12 numbers; ribbon, head and flash follow in the shaders. Rows are rebuilt only when the list changes, the clock jumps, or every 4 s if there are more than fit. 24 slots hold thrown earth; slot 0 belongs to the big one. Dust is kept thin so that breaking buildings stay visible; the plume of the big one leans back along its way and must never become a stalk with a cap.
+**Picture.** Each rock is one row of 12 numbers; ribbon, head and flash follow in the shaders. Rows are rebuilt only when the list changes, the clock jumps, or every 4 s if there are more than fit. 24 slots hold thrown earth; slot 0 belongs to the big one (its sheet is drawn only for a hit in water). Dust is kept thin so that breaking buildings stay visible; the plume of the big one leans back along its way and must never become a stalk with a cap.
+**The wall of earth** (`BlowGPU`). Everything starts at one place at one moment and then only falls, so what is at place p at age a left with velocity p / a + g a / 2. The cloud is therefore a fixed pattern in velocity space: a leaning cone with a dense slow heart, its reach cut into rays by direction. Age alone lets it rise, open, tear into fingers and fall back; nothing is simulated. Fine dust stops falling after about 0.7 of the flight and drifts off as a veil (`uDr`). A step towards the sun gives the self-shadow, the slow heart glows for some 12 s. Frame joining, rectangle and depth are those of the tornado. Built while the shower runs, only if a big one will hit land; 2 passes, 1 quad, 1 crater mesh. Within 1300 m of the lens it thins out, so the city stays in view. It takes turns with a mushroom cloud. After 11 s, when it moves slowly, it is renewed every other frame. Picture 224 / 288 / 352 / 416 / 576, a quarter marched per frame, 26 to 54 steps, 22 once only the veil is left.
+**Crater** (`CraterMesh`). A bowl with a torn rim laid on the ground, longer on flat paths, floor glowing for about two minutes: the real terrain may only sink a few metres before the sea comes in.
+Knobs: `BTHROW` (height), `el` (steepness), `reach` (length of the rays), `soil`, `thin`, `.45 * ss(F` (veil).
 **Light.** `uBurst` is the lamp of the big one, 100 km wide while it comes, so all shadows move. The red sky multiplies sun, sky and fog and is taken off again through `D.undo`, which now runs last one first.
 
 | Preset | min | vlow | low | med | high |

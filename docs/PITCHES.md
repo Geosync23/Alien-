@@ -1,5 +1,5 @@
 # Pitches: what else can happen to this city
-Design ideas only. Nothing here is built. Sizes, times and effort are estimates.
+Design ideas. **Built since: Meteor shower and Ember wind (as "Wildfire").** The rest is not built. Sizes, times and effort are estimates.
 
 ## 1. The hub
 **What makes a disaster worth playing here**

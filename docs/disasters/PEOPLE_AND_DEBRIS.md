@@ -5,6 +5,8 @@ Two halves that never talk to each other: people and moving cars are simulated i
 | File | Side | Holds |
 |---|---|---|
 | `src/disaster/actors.js` | worker | `Actors`: states and motion of people and cars, houses as shelter, counts |
+| `src/disaster/actors_crowd.js` | worker | `Crowd`: ten thousand and more light people besides the full ones |
+| `src/disaster/crowd.js` | page | `CrowdView`: draws the light people; `PEOPLE` = how many per graphics preset |
 | `src/disaster/actors_plan.js` | worker | `Plan`: raster of risk (64 m) over all items, shortest ways out over the road graph |
 | `src/disaster/actors_law.js` | both | `LAW` thresholds, `treeFalls`: when wind and water take something along |
 | `src/disaster/bodies.js` | page | `Bodies`: pool, taking props out of the city, floating, flying, piling up, `TIER` |
@@ -21,6 +23,21 @@ Two halves that never talk to each other: people and moving cars are simulated i
 
 **Snapshot.** Civilians: `FL.OPEN` with `aimPitch` = pose (1 swims, 2 treads water, 3 waves, 4 crouches, 5 clings); `FL.FLUNG` = lies; `FL.FLUNG | FL.DYING` = tumbles alive. Cars: `FL.FLUNG` = `aimYaw` is roll and `aimPitch` is pitch, plus `FL.OPEN` while afloat.
 
+### The crowd
+**Two kinds of people.** Full people are the slots of `CIV_PED` (5000 times army size), with every state of `actors.js`. The crowd fills the city up to `PEOPLE` (min 6000, med 14,000, ultra 24,000), whatever the army size. Why not more slots: 14,000 full people cost 1.5 ms more per tick, which was affordable, but every battle would have carried the empty slots through each snapshot, texture and cull. The crowd does not exist outside this mode.
+
+**How it stays cheap.** A tick looks at one eleventh of them. Each gets a straight course (`_go`) and only this eleventh goes to the page through `bulk()` as `crowd: {data, at, n}`, 8 floats each: x, y, z, clock, vx, vy, vz, and `SHOW` + share of the course left / 41 s. The shaders move them on by the clock. `CrowdView` takes a record over when the picture's clock reaches it, otherwise people would jump.
+
+**Lending.** A light person in water or strong wind becomes a full one when a slot is free (`_lend`), so swimming, clinging and flying look the same as ever. Full people far from the viewer go the other way (`_apart`, `adopt`). Without a free slot they drift, hold on or get onto a roof in a simpler way. Nobody is invented or forgotten: alive + sheltered + lost stays at the total.
+
+**Where they are.** Before anything happens: sidewalks, parks, and groups round stops, kiosks, benches, fountains and on squares (`SPOT`). They are kept where the viewer looks (`_look`, `wantN`) and in the streets in danger (`wantZ`), by moving people nobody sees; after a jump of the camera within a quarter of a second. Struck squares (`hit`) get nobody new, and shortly before a wave or a burst the refilling stops, otherwise it would pull fleeing people back.
+
+**Fright.** Explosions, collapses and craters of a tick are entered into 64 m squares (`_hits`, `scare`): a deadly and a frightening radius. The fright travels at 45 m/s, so one sees a wave of people turning. `crowd.scare(x, z, r, s)` is open to every module. Streets get slower the fuller they are (`load`), which makes crushes at bridges. People point at what is in the sky (`Actors.sky`). Afterwards up to five kneel by somebody who is hurt.
+
+**Drawing.** Far: one card each, two triangles, never smaller than about 6 pixels up to 3.4 times life size, a little brighter than the light allows. Near: the jointed low model, at most `NEAR[0]` of them; the radius follows from the count in the same pass, because whoever is inside and not in the list would be missing.
+
+**Meteor and ember.** Meteor: the strewn field is half dangerous, most look up and look for a door, hits scatter them. Ember: danger is distance to the nearest flame, stretched down the wind, so the ways out lead across it; made anew every 15 s.
+
 ### Loose things
 Squares of 64 m near the viewer and round funnels are probed in turn. Where the fields are strong enough, props are taken from `PropRenderer` (state 3, gone) and go on as bodies with the same paint; about a quarter of the trees only fall over. Yards and broken houses add planks, sheets, beams, furniture. When the pool is full, what sank, drifted off or lies far away makes room first, then old small litter. Squares nobody looks at are only remembered (strongest wind and flow), and are treated when the camera gets there.
 
@@ -32,9 +49,10 @@ Thousands of `Specks` are GPU quads that keep their last velocity in the shader;
 Behaviour: `LAW`; share that hides: `_begin`; breath: `br` in `_take`; people in the danger zone: `want` in `_fill`; reach of the alarm: `Plan._one`; how long it lasts: `Plan.span`. Bodies: `TIER` = [bodies, specks, reach]; `KIND`; time held by a tornado: `_lift`.
 
 ### Tests
+- `CROWD=14000 UNITS=.65` in front of `dis_actors.mjs` sets crowd and army size; `CROWD=0` is without. In `dis_act.mjs`, `do:c4,30,.35,.7` flies to the densest place of crowd state 4 (`C` in `actors_crowd.js`), `HIDE=1` adds each picture without the far crowd.
 - `SKY_MAP=classic node test/dis_actors.mjs flood|tornado|quake [seconds]` invented fields (`test/dis_mock.mjs`); `REAL='{"kind":"tsunami",...}'` uses the real module. Counts over time, cost, NaN.
 - `SKY_MAP=classic node test/dis_bodies.mjs flood|tornado [seconds] [quality]` bodies without a picture; fails when they vanish or trees float upright.
 - `node test/dis_act.mjs <name> <map> '<start json>|mock:flood' "<query>" "t|x,z,dist,pitch,yaw;t|do:SWIM,16,.35,.7"` pictures; `do:STATE` goes to where most people of that state are (`CAR` for cars). The simulation runs inline, sound is left out.
 
 ### Known limits
-Bodies differ from device to device and do not harm people or houses. Bodies and simulated cars pass through each other. Moving trains are not touched. People swim through bridge piers. Not measured on a phone.
+Bodies differ from device to device and do not harm people or houses. Loose bodies make way for simulated cars, not the other way round. Moving trains are not touched. People swim through bridge piers. Not measured on a phone.

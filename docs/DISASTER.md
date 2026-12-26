@@ -1,5 +1,5 @@
 # Disaster mode
-A second product on the same city: no aliens, no armies, only the city and what happens to it. The owner wants each disaster to be a **simulator** in its own right (depth, stages, run-up, long aftermath), a little larger than life where it is fun to watch, freely **combined**, with the interactivity in setting it up: a few meaningful controls, never a wall of sliders. Disasters are thrown in at any time from buttons at the bottom of the screen, also while others run; planning a scenario beforehand is optional. Kinds: `nuke`, `tsunami`, `tornado`, `quake`. The alien game's nuke is separate.
+A second product on the same city: no aliens, no armies, only the city and what happens to it. The owner wants each disaster to be a **simulator** in its own right (depth, stages, run-up, long aftermath), a little larger than life where it is fun to watch, freely **combined**, with the interactivity in setting it up: a few meaningful controls, never a wall of sliders. Disasters are thrown in at any time from buttons at the bottom of the screen, also while others run; planning a scenario beforehand is optional. Kinds: `nuke`, `tsunami`, `tornado`, `quake`, `meteor`, `ember`. The alien game's nuke is separate.
 
 ## The hub
 `src/disaster/sim.js` (worker) owns clock, items, fires (`fire.js`), people and cars (`actors.js`) and the shared fields; the interface of a kind's module is described at the top of that file. `src/disaster/view.js` (page) owns the state `S` and loads the parts (`PARTS`) of a kind when it is first chosen. Time: an item's `t` is negative during its run-up (`lead` seconds), 0 = it strikes. `{cmd:'skip'}` jumps the run-up to 4 s before.
@@ -20,6 +20,8 @@ A second product on the same city: no aliens, no armies, only the city and what 
 | `docs/disasters/TORNADO.md` | vortex, storm, damage by wind |
 | `docs/disasters/EARTHQUAKE.md` | ground motion, resonance, fault, aftershocks |
 | `docs/disasters/NUKE_RUNUP.md` | silo, missile, its camera shots; fires without a burst |
+| `docs/disasters/METEORS.md` | rocks as pure functions of the clock, the big one, thrown earth |
+| `docs/disasters/WILDFIRE.md` | front on 8 m cells, embers, houses, wind, water plane, firebreak |
 | `docs/disasters/PEOPLE_AND_DEBRIS.md` | actors in the worker, loose bodies on the page |
 | `docs/disasters/SOUND.md` | sirens, recordings, mixing |
 | `docs/PITCHES.md` | designs for twelve more disasters, not built |
@@ -189,6 +191,11 @@ Measured for 1, 100, 1000 kt at 0.8, 3, 9 km, burst at best height, listener 60 
 - `src/disaster/panel.js`: bottom bar (one button per kind, camera, time, more), the sheet above it, handles and shapes on the map, the plan list, the readout top left (tap it to follow the next disaster). Body class `dis`; `quiet` hides the interface after 6 s in filmed views.
 - `src/disaster/cameras.js`: `Cams`. Views `film`, `wide`, `roof`, `street`, `free`; a touch frees the camera. The nuke has its own poses and, before the strike, `Launch.shots`. Everything else is built from `subject(it, o)` of the kind's view: place, size, height, heading. Special cases: `storm_` (tornado from under its own ceiling), `bore_` (tsunami from the street ahead of the water).
 - Sending: `{cmd:'start', kind, x, z, lead, delay, ...}`; planned items only add `delay`.
+
+**Gestures.** `path` two ends on the map; `coast` snaps to the shore; `pull` slingshot (flight away from the pull, longer pull = flatter angle); `wind` a third handle from the middle of the line. Handles call `aim()`, which writes the meaning into the settings.
+**Acts.** `KINDS[k].acts`: buttons above the bar while such a disaster is followed; one is armed, every tap on the city uses it (`doAct`), the simulation gets `{cmd:'act', id, act, ...}`. Test: `node test/dis_acts.mjs 390x844`.
+
+**Daylight has one owner.** Parts may tint `uSunColor`, `uSkyColor`, `uGroundColor`, `uFogColor`, `uFogSun` and `uFogDensity` in their `update`, once per frame, starting from the value they find. `DisasterView._day` restores the true values before every frame. Before that rule two tinting disasters at night drove the picture to red and then white. Test: `node test/dis_light.mjs`.
 
 ## Order inside a tick
 `World.step`: battle parts, then `disaster.tick`, then buildings, craters, landmarks. Events emitted by a disaster must exist before `destruct.tick`, `craters()` and `landmarks.onEvents`; until release 6 the order was wrong and nukes left no crater and no landmark damage in the simulation (`test/dis_order.mjs`).

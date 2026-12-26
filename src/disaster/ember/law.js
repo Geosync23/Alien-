@@ -4,11 +4,11 @@ const cl = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, ss = (a, b, v) => { v
 export const CELL = 8; // m, one cell of the front
 export const FU = { NONE: 0, SPARSE: 1 /* yards, verges */, GRASS: 2, CROP: 3 /* ripe or dry fields */, GARDEN: 4 /* hedges, sheds, shrubs */, WOOD: 5, TREE: 6 /* single trees, avenues, orchards */, HOUSE: 7 };
 //                  none sparse grass crop garden wood tree house
-export const RATE = [0, 1.1, 5.6, 6.4, 2.5, 4.4, 2.8, 1.3]; // m/s of the head at 15 m/s wind, normal dryness
+export const RATE = [0, 4.6, 9.5, 11, 8, 9, 7, 4.6]; // m/s of the head at 15 m/s wind, normal dryness
 export const BURN = [0, 11, 11, 16, 34, 80, 46, 170];       // s with flames
 export const TALL = [0, 1.1, 2.2, 4.2, 4.5, 21, 10, 11];    // m, typical flame
 export const HEAT = [0, .1, .3, .5, .6, 1.5, .8, 1];        // what it does to a house next to it
-const CAST = [0, .01, .05, .12, .3, 1, .6, .85], TAKE = [0, .05, .3, .4, .3, .22, .26, .3];
+const CAST = [0, .01, .05, .12, .3, 1, .6, .85], TAKE = [0, .12, .45, .55, .5, .4, .42, .5];
 export const cast = c => CAST[c], take = c => TAKE[c];      // embers thrown, chance that one lights it
 export const dryness = d => .28 + 1.25 * cl(d);             // factor on the rate
 export const windRate = u => .10 + Math.pow(Math.max(0, u) / 15, 1.15);
